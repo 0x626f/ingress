@@ -9,6 +9,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -45,12 +46,14 @@ func (m *mockConnection) Send(ctx context.Context, data []byte) ([]byte, error) 
 }
 
 // rpcResp builds a JSON-RPC 2.0 string-result response.
-func rpcResp(id uint, result string) []byte {
+func rpcResp(t *testing.T, id uint, result string) []byte {
+	t.Helper()
 	return []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":"%s"}`, id, result))
 }
 
 // rpcErrResp builds a JSON-RPC 2.0 error response.
-func rpcErrResp(id uint, code int, message string) []byte {
+func rpcErrResp(t *testing.T, id uint, code int, message string) []byte {
+	t.Helper()
 	return []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"error":{"code":%d,"message":"%s"}}`, id, code, message))
 }
 
@@ -71,19 +74,22 @@ func parseReq(t *testing.T, payload []byte) rpcRequest {
 }
 
 // withHTTP returns a ThinClient backed by a single mock HTTP connection.
-func withHTTP(mock *mockConnection) *ThinClient {
+func withHTTP(t *testing.T, mock *mockConnection) *ThinClient {
+	t.Helper()
 	mgr := &transport.ConnectionManager{}
 	mgr.AddConnection(mock)
 	return newThinClient(transport.HTTP, mgr, new(transport.SequenceGenerator), 0)
 }
 
 // okHTTP returns a mock HTTP connection with a successful JSON-RPC response.
-func okHTTP() *mockConnection {
-	return &mockConnection{kind: transport.HTTP, response: rpcResp(1, "0x1")}
+func okHTTP(t *testing.T) *mockConnection {
+	t.Helper()
+	return &mockConnection{kind: transport.HTTP, response: rpcResp(t, 1, "0x1")}
 }
 
 // failConn returns a mock connection that always fails with a transport error.
-func failConn(k transport.Protocol) *mockConnection {
+func failConn(t *testing.T, k transport.Protocol) *mockConnection {
+	t.Helper()
 	return &mockConnection{kind: k, err: errors.New("fail")}
 }
 
@@ -92,6 +98,7 @@ func failConn(k transport.Protocol) *mockConnection {
 // ============================================================================
 
 type mockWSConnection struct {
+	sent        chan struct{}
 	kind        transport.Protocol
 	events      chan transport.Message
 	lastPayload []byte
@@ -107,6 +114,9 @@ func (m *mockWSConnection) Resource() string                 { return "" }
 func (m *mockWSConnection) Timeout() time.Duration           { return m.timeout }
 func (m *mockWSConnection) Stream() <-chan transport.Message { return m.events }
 func (m *mockWSConnection) Send(ctx context.Context, data []byte) ([]byte, error) {
+	if m.sent != nil {
+		close(m.sent)
+	}
 	m.callCount++
 	m.lastPayload = data
 	if m.err != nil {
@@ -119,20 +129,22 @@ func (m *mockWSConnection) Send(ctx context.Context, data []byte) ([]byte, error
 		ID uint `json:"id"`
 	}
 	jsonrpc.Unmarshal(data, &req)
-	resp := rpcResp(req.ID, m.result)
+	resp := []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":%q}`, req.ID, m.result))
 	go func() { m.events <- resp }()
 	return nil, nil
 }
 
 // withWS returns a ThinClient backed by a single mock WS connection.
-func withWS(mock *mockWSConnection) *ThinClient {
+func withWS(t *testing.T, mock *mockWSConnection) *ThinClient {
+	t.Helper()
 	mgr := &transport.ConnectionManager{}
 	mgr.AddConnection(mock)
 	return newThinClient(transport.WS, mgr, new(transport.SequenceGenerator), 10)
 }
 
 // okWS returns a mock WS connection that echoes a successful response.
-func okWS() *mockWSConnection {
+func okWS(t *testing.T) *mockWSConnection {
+	t.Helper()
 	return &mockWSConnection{
 		kind:   transport.WS,
 		events: make(chan transport.Message, 8),
@@ -234,14 +246,14 @@ func filterNode(t *testing.T, label string) (transport.Connection, *atomic.Bool,
 			return
 		}
 		if frame.Method == newFilter || frame.Method == newBlockFilter || frame.Method == newPendingTransactionFilter {
-			_, _ = writer.Write(rpcResp(frame.ID, "0xfilter"))
+			_, _ = writer.Write(rpcResp(t, frame.ID, "0xfilter"))
 			return
 		}
 		if missing.Load() {
-			_, _ = writer.Write(rpcErrResp(frame.ID, -32000, "filter not found"))
+			_, _ = writer.Write(rpcErrResp(t, frame.ID, -32000, "filter not found"))
 			return
 		}
-		_, _ = writer.Write(rpcResp(frame.ID, label))
+		_, _ = writer.Write(rpcResp(t, frame.ID, label))
 	}))
 	t.Cleanup(server.Close)
 	connection, err := transport.NewRPCConnection(transport.ConnectionParams{Resource: server.URL})
@@ -249,4 +261,37 @@ func filterNode(t *testing.T, label string) (transport.Connection, *atomic.Bool,
 		t.Fatal(err)
 	}
 	return connection, missing, requests
+}
+
+func allMethodFixtures(t *testing.T) []methodFixture {
+	t.Helper()
+	fixtures := existingMethodFixtures(t)
+	fixtures = append(fixtures, GetBlockReceiptsFixtures(t)...)
+	fixtures = append(fixtures, GetBlockTransactionCountByHashFixtures(t)...)
+	return append(fixtures, NewFilterFixtures(t)...)
+}
+
+type batchFixtureClient struct {
+	CoreClient
+	batch   func(context.Context, []BatchCall) ([]BatchResult, error)
+	chainID func(context.Context) ([]byte, error)
+}
+
+func (client *batchFixtureClient) Batch(ctx context.Context, calls []BatchCall) ([]BatchResult, error) {
+	return client.batch(ctx, calls)
+}
+func (client *batchFixtureClient) ChainId(ctx context.Context) ([]byte, error) {
+	return client.chainID(ctx)
+}
+
+// observedWaitContext signals when a follower starts waiting, without timing sleeps.
+type observedWaitContext struct {
+	context.Context
+	waiting chan struct{}
+	once    sync.Once
+}
+
+func (ctx *observedWaitContext) Done() <-chan struct{} {
+	ctx.once.Do(func() { close(ctx.waiting) })
+	return ctx.Context.Done()
 }

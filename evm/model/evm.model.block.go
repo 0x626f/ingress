@@ -1,8 +1,3 @@
-// Package model provides typed response structures for all EVM JSON-RPC calls
-// and helpers to decode the raw bytes returned by [rpc.CoreClient] methods.
-//
-// CoreClient strips quotes from JSON string results and preserves objects and
-// arrays as valid JSON, so structured Decode functions can unmarshal directly.
 package model
 
 import (
@@ -64,9 +59,9 @@ type Block struct {
 
 // TxHashes decodes the Transactions field as a slice of transaction hash strings.
 // Use this when the block was fetched with FullTransactions = false.
-func (b *Block) TxHashes() ([]string, error) {
+func (block *Block) TxHashes() ([]string, error) {
 	var hashes []string
-	if err := jsonrpc.Unmarshal(b.Transactions, &hashes); err != nil {
+	if err := jsonrpc.Unmarshal(block.Transactions, &hashes); err != nil {
 		return nil, err
 	}
 	return hashes, nil
@@ -74,9 +69,9 @@ func (b *Block) TxHashes() ([]string, error) {
 
 // TxObjects decodes the Transactions field as a slice of full Transaction objects.
 // Use this when the block was fetched with FullTransactions = true.
-func (b *Block) TxObjects() ([]Transaction, error) {
+func (block *Block) TxObjects() ([]Transaction, error) {
 	var txs []Transaction
-	if err := jsonrpc.Unmarshal(b.Transactions, &txs); err != nil {
+	if err := jsonrpc.Unmarshal(block.Transactions, &txs); err != nil {
 		return nil, err
 	}
 	return txs, nil

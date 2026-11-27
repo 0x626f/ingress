@@ -1,6 +1,9 @@
 package rpc
 
-import "testing"
+import (
+	"errors"
+	"testing"
+)
 
 func TestHexQuantityHelpers(t *testing.T) {
 	if got := ToHexQuantity(255); got != "0xff" {
@@ -44,5 +47,19 @@ func TestDecimalStringToHexQuantity_Uint256Boundaries(t *testing.T) {
 				t.Fatalf("DecimalStringToHexQuantity(%q): want %q, got %q", test.value, test.want, got)
 			}
 		})
+	}
+}
+
+func TestNormalizeQuantityCanonicalizesUnsignedDecimalAndHex(t *testing.T) {
+	for _, test := range []struct{ value, want string }{{"0", "0x0"}, {"16", "0x10"}, {"0x000A", "0xa"}, {"1000000000000000000", "0xde0b6b3a7640000"}} {
+		result, err := normalizeQuantity(call, "value", test.value)
+		if err != nil || result != test.want {
+			t.Fatalf("normalize(%q)=%q,%v; want %q", test.value, result, err, test.want)
+		}
+	}
+	for _, value := range []string{"", "-1", "+1", " 1", "1 ", "0x", "0xzz", "1_000", "0X1"} {
+		if _, err := normalizeQuantity(call, "value", value); !errors.Is(err, ErrInvalidQuery) {
+			t.Fatalf("normalize(%q) error=%v", value, err)
+		}
 	}
 }

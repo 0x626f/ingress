@@ -10,7 +10,10 @@ import (
 // Subscribe calls eth_subscribe and registers a local listener channel.
 // It is only supported on WebSocket clients. Returns the subscription ID and
 // a channel on which push events are delivered until UnSubscribe is called.
-func (client *ThinClient) Subscribe(ctx context.Context, query SubscribeQuery) (transport.Subscription, transport.RStream, error) {
+func (client *ThinClient) Subscribe(
+	ctx context.Context,
+	query SubscribeQuery,
+) (transport.Subscription, transport.RStream, error) {
 	if client.kind != transport.WS {
 		return "", nil, fmt.Errorf("%s rpc doesn't support subscribe method", client.kind)
 	}
@@ -65,35 +68,21 @@ func (client *ThinClient) UnSubscribe(ctx context.Context, query UnSubscribeQuer
 }
 
 func subscriptionParams(query SubscribeQuery) ([]any, error) {
-	if err := requireQueryField(subscribe, "subscription type", query.On); err != nil {
-		return nil, err
-	}
-	params := []any{query.On}
-	fields, err := validateLogsQuery(LogsQuery{AddressedQuery: AddressedQuery{Address: query.Address}, Addresses: query.Addresses, Topics: query.Topics, TopicFilter: query.TopicFilter})
+	fields, err := validateSubscribeQuery(query)
 	if err != nil {
 		return nil, err
 	}
+	params := []any{query.On}
 	switch query.On {
-	case SubscriptionLogs:
-		if query.FullTransactions {
-			return nil, fmt.Errorf("%s: fullTransactions requires newPendingTransactions: %w", subscribe, ErrInvalidQuery)
-		}
-		if len(fields) > 0 {
-			params = append(params, fields)
-		}
 	case SubscriptionNewPendingTransactions:
-		if len(fields) > 0 {
-			return nil, fmt.Errorf("%s: log fields require logs: %w", subscribe, ErrInvalidQuery)
-		}
 		if query.FullTransactions {
 			params = append(params, true)
 		}
 	case SubscriptionNewHeads, SubscriptionSyncing:
-		if len(fields) > 0 || query.FullTransactions {
-			return nil, fmt.Errorf("%s: unexpected subscription parameters: %w", subscribe, ErrInvalidQuery)
-		}
 	default:
-		return nil, fmt.Errorf("%s: unknown subscription type: %w", subscribe, ErrInvalidQuery)
+		if len(fields) > 0 {
+			params = append(params, fields)
+		}
 	}
 	return params, nil
 }

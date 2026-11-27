@@ -106,6 +106,9 @@ func throttlePublicRPC(t *testing.T) {
 
 func newPublicHTTPClient(t *testing.T) *Client {
 	t.Helper()
+	if os.Getenv("INGRESS_SOLANA_INTEGRATION") != "1" {
+		t.Skip("set INGRESS_SOLANA_INTEGRATION=1 to run live Solana tests")
+	}
 	raw, err := NewRawClient(&ClientConfig{
 		Resources:              []string{publicHTTPURL()},
 		ErrorOnInvalidResource: true,
@@ -119,6 +122,9 @@ func newPublicHTTPClient(t *testing.T) *Client {
 
 func newPublicWSClient(t *testing.T, ctx context.Context) *Client {
 	t.Helper()
+	if os.Getenv("INGRESS_SOLANA_INTEGRATION") != "1" {
+		t.Skip("set INGRESS_SOLANA_INTEGRATION=1 to run live Solana tests")
+	}
 	raw, err := NewRawClientWithContext(ctx, &ClientConfig{
 		Resources:              []string{publicWSURL()},
 		ErrorOnInvalidResource: true,

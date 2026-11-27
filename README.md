@@ -51,7 +51,8 @@ github.com/0x626f/ingress
 │       ├── evm.rpc.thin.go              # Shared ThinClient transport and stream handling
 │       ├── evm.rpc.http.go              # Typed request/response methods
 │       ├── evm.rpc.subscription.go      # WebSocket subscriptions and listeners
-│       ├── evm.rpc.filter.go           # Stateful filter methods and resource affinity
+│       ├── evm.rpc.filter.go            # Stateful filter methods and resource affinity
+│       ├── evm.rpc.batch.go             # Typed HTTP batches and response ordering
 │       ├── evm.rpc.proxy.go             # In-flight coalescing and proxy hooks
 │       ├── evm.rpc.validation.go        # Required fields and query validation
 │       ├── evm.rpc.quantity.go          # Hex quantity conversion
@@ -275,7 +276,7 @@ Solana also provides `NewRawClientWithContext(ctx, config)` so subscriptions can
 
 ## EVM RPC Surface
 
-`evm/rpc.CoreClient` covers common Ethereum JSON-RPC methods:
+`evm/rpc.CoreClient` supports the following typed Ethereum JSON-RPC methods:
 
 | Go method | JSON-RPC method |
 | --- | --- |
@@ -319,6 +320,7 @@ Solana also provides `NewRawClientWithContext(ctx, config)` so subscriptions can
 | `GetFilterChanges(FilterQuery)` | `eth_getFilterChanges` |
 | `GetFilterLogs(FilterQuery)` | `eth_getFilterLogs` |
 | `UninstallFilter(FilterQuery)` | `eth_uninstallFilter` |
+| `Batch([]BatchCall)` | HTTP JSON-RPC batch array |
 | `Subscribe(SubscribeQuery)` | `eth_subscribe` |
 | `UnSubscribe(UnSubscribeQuery)` | `eth_unsubscribe` |
 
@@ -333,7 +335,40 @@ Filters retain their creating connection across pool failover and across `HTTP()
 accessors on the same raw client. Unknown IDs use the default connection. Uninstall
 and node “filter not found” errors remove affinity; node errors remain unchanged.
 
-Most EVM methods return `([]byte, error)`. Subscription calls use `evm.Subscription` IDs and raw message channels.
+Most EVM methods return `([]byte, error)`. Subscription calls return
+`transport.Subscription` IDs and raw message channels. There is no generic EVM
+raw-call escape hatch. The [Ethereum JSON-RPC reference](https://ethereum.org/en/developers/docs/apis/json-rpc/)
+and [Geth object reference](https://geth.ethereum.org/docs/interacting-with-geth/rpc/objects)
+describe the protocol and call/override shapes.
+
+`BatchCall.Method` is a supported wire name and `Query` is its query struct value.
+Parameterless methods accept nil or `IdentifiedQuery`. The whole batch is validated
+before I/O. Replies return in input order; node errors and missing IDs populate
+individual `BatchResult.Err` fields. Transport failures and non-array replies fail
+the batch. Empty input returns an empty result without sending a request.
+Subscriptions, unsubscription, and filter-creating calls are refused in batches.
+Filter-ID calls retain their node affinity, splitting into per-connection batches
+when necessary. `ProxyClient.Batch` coalesces duplicate elements and concurrent
+single calls when `InflightCache` is enabled. Hooks run per input element, using
+the same Go method names as single-call hooks (for example `GetBalance`). A failed
+preprocess hook skips that element and its postprocess hook.
+
+```go
+results, err := raw.HTTP().Batch(ctx, []rpc.BatchCall{
+    {Method: "eth_chainId"},
+    {Method: "eth_getBalance", Query: rpc.BalanceQuery{
+        AddressedQuery: rpc.AddressedQuery{Address: address},
+    }},
+})
+```
+
+The following methods are intentionally unsupported:
+
+| JSON-RPC methods | Reason |
+| --- | --- |
+| `eth_accounts`, `eth_sign`, `eth_signTransaction`, `eth_sendTransaction`, `eth_coinbase` | Node-managed accounts or keys |
+| `eth_mining`, `eth_hashrate`, `eth_protocolVersion` | Obsolete mining or protocol API |
+| `debug_*`, `trace_*`, `txpool_*` | Non-standard node-specific namespaces |
 
 ## Solana RPC Surface
 
@@ -472,9 +507,10 @@ go test ./evm ./evm/rpc ./evm/model ./jsonrpc
 go test ./solana/model ./solana/rpc
 ```
 
-Solana RPC tests use public live endpoints by default:
+Unit tests run offline. Solana live tests require `INGRESS_SOLANA_INTEGRATION=1`:
 
 ```bash
+INGRESS_SOLANA_INTEGRATION=1 \
 SOLANA_HTTP_URL=https://api.mainnet-beta.solana.com \
 SOLANA_WS_URL=wss://api.mainnet-beta.solana.com \
 SOLANA_RPC_TEST_DELAY=1s \
@@ -484,7 +520,16 @@ go test ./solana/rpc
 
 The Solana defaults are the same as the URLs above. Increase `SOLANA_RPC_TEST_DELAY` or `SOLANA_RPC_TEST_RETRY_DELAY` when a public endpoint rate-limits the test run. Expensive public calls that still return `429` after retries are skipped.
 
-Some EVM integration tests use live public endpoints and may fail when upstream providers return empty data or are unavailable. Prefer focused package checks for routine development, and use provider-specific endpoints for full integration runs.
+EVM live tests require `INGRESS_EVM_INTEGRATION=1`:
+
+```bash
+INGRESS_EVM_INTEGRATION=1 CHAINS_ENABLED=1 go test ./evm/rpc -run TestIntegration -v
+```
+
+`CHAINS_ENABLED` remains a comma-separated chain-ID list. Each chain still accepts
+`<PREFIX>_HTTP_URL`, `_WS_URL`, `_ADDRESS`, `_CONTRACT`, `_TX_HASH`, and `_BLOCK_HASH`
+overrides. Without the integration variables, live tests skip. Unsupported new
+methods skip individually with the chain and method name.
 
 ## Status
 
@@ -528,3 +573,14 @@ fakes and adapters (including Operator’s `pkg/surfer` fakes) with these method
 - `GetFilterChanges`
 - `GetFilterLogs`
 - `UninstallFilter`
+- `Batch`
+
+Existing method signatures and import paths are unchanged. Query fields are
+additive, and v0.2.2 request encodings are pinned by compatibility goldens.
+File renames only organize source; consumers keep the same imports.
+
+The proposed release is **v0.3.0**. Its changelog covers complete call/estimate
+objects and overrides, EIP-1898 selectors, EIP-234 and positional log filters,
+subscription extensions, the new methods listed above, stateful filter routing,
+HTTP batches with per-element proxy coalescing, response DTOs, and offline test
+coverage. No tag or release is published by this change.

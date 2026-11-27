@@ -13,7 +13,9 @@ type IdentifiedQuery struct {
 }
 
 // OnBlockQuery extends IdentifiedQuery with a block tag (e.g. "latest", "earliest",
-// a block number in hex, or a block hash). An empty BlockTag defaults to "latest".
+// a block number in hex). An empty BlockTag defaults to "latest".
+// BlockHash selects an EIP-1898 hash object instead; it excludes BlockTag.
+// RequireCanonical is valid only with BlockHash.
 type OnBlockQuery struct {
 	IdentifiedQuery
 	BlockTag         string
@@ -70,7 +72,8 @@ type GetStorageQuery struct {
 
 // EstimateGasQuery is the input for eth_estimateGas. All transaction fields are
 // optional; in particular, To must be empty for contract creation.
-// All numeric fields (Gas, GasPrice, MaxFeePerGas, MaxPriorityFeePerGas, Value, Nonce)
+// All numeric fields (Gas, GasPrice, MaxFeePerGas, MaxPriorityFeePerGas,
+// MaxFeePerBlobGas, Value, Nonce and Type)
 // may be supplied as decimal strings or 0x-prefixed hex strings.
 type EstimateGasQuery struct {
 	OnBlockQuery

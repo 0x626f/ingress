@@ -92,6 +92,8 @@ type CoreClient interface {
 	GetFilterLogs(context.Context, FilterQuery) ([]byte, error)
 	// UninstallFilter calls eth_uninstallFilter.
 	UninstallFilter(context.Context, FilterQuery) ([]byte, error)
+	// Batch calls typed methods over HTTP and returns results in input order.
+	Batch(context.Context, []BatchCall) ([]BatchResult, error)
 	// Subscribe creates an eth_subscribe subscription (WebSocket only).
 	// It returns the subscription ID and a channel on which push events are delivered.
 	Subscribe(context.Context, SubscribeQuery) (transport.Subscription, transport.RStream, error)
@@ -119,6 +121,10 @@ const (
 var (
 	// ErrInvalidQuery identifies invalid or conflicting query inputs.
 	ErrInvalidQuery = errors.New("evm rpc: invalid query")
+	// ErrMissingBatchResponse identifies an element omitted by the node.
+	ErrMissingBatchResponse = errors.New("evm rpc: missing batch response")
+	// ErrInvalidBatchResponse identifies an invalid JSON-RPC batch response.
+	ErrInvalidBatchResponse = errors.New("evm rpc: invalid batch response")
 )
 
 var _ CoreClient = (*ThinClient)(nil)

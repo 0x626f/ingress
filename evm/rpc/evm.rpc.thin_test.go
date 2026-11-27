@@ -107,8 +107,8 @@ func TestRawClient_HasResourceByProtocol_UnknownKindReturnsFalse(t *testing.T) {
 // ============================================================================
 
 func TestClient_TransportError_ReturnsError(t *testing.T) {
-	conn := failConn(transport.HTTP)
-	if _, err := withHTTP(conn).ChainId(context.Background()); err == nil {
+	conn := failConn(t, transport.HTTP)
+	if _, err := withHTTP(t, conn).ChainId(context.Background()); err == nil {
 		t.Error("expected error when transport fails")
 	}
 }
@@ -120,16 +120,16 @@ func TestClient_TransportError_ReturnsError(t *testing.T) {
 // The sequencer now always assigns IDs regardless of transport. Caller-supplied
 // IDs in query structs are ignored at the ThinClient level.
 func TestClient_RequestID_StartsAtOne(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).ChainId(context.Background())
+	conn := okHTTP(t)
+	withHTTP(t, conn).ChainId(context.Background())
 	if parseReq(t, conn.lastPayload).ID != 1 {
 		t.Errorf("expected first sequenced ID to be 1, got %d", parseReq(t, conn.lastPayload).ID)
 	}
 }
 
 func TestClient_RequestID_StrictlyIncreasing(t *testing.T) {
-	conn := okHTTP()
-	client := withHTTP(conn)
+	conn := okHTTP(t)
+	client := withHTTP(t, conn)
 
 	client.ChainId(context.Background())
 	id1 := parseReq(t, conn.lastPayload).ID
@@ -146,8 +146,8 @@ func TestClient_RequestID_StrictlyIncreasing(t *testing.T) {
 // ============================================================================
 
 func TestWSClient_SequenceId_AutoAssigned(t *testing.T) {
-	conn := okWS()
-	if _, err := withWS(conn).ChainId(context.Background()); err != nil {
+	conn := okWS(t)
+	if _, err := withWS(t, conn).ChainId(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if parseReq(t, conn.lastPayload).ID == 0 {
@@ -156,8 +156,8 @@ func TestWSClient_SequenceId_AutoAssigned(t *testing.T) {
 }
 
 func TestWSClient_SequenceIds_Increment(t *testing.T) {
-	conn := okWS()
-	client := withWS(conn)
+	conn := okWS(t)
+	client := withWS(t, conn)
 
 	var ids []uint
 	for i := 0; i < 3; i++ {
@@ -175,8 +175,8 @@ func TestWSClient_SequenceIds_Increment(t *testing.T) {
 }
 
 func TestWSClient_CallerProvidedId_IgnoredInFavourOfSequencer(t *testing.T) {
-	conn := okWS()
-	withWS(conn).GetBalance(context.Background(), BalanceQuery{AddressedQuery: AddressedQuery{
+	conn := okWS(t)
+	withWS(t, conn).GetBalance(context.Background(), BalanceQuery{AddressedQuery: AddressedQuery{
 		OnBlockQuery: OnBlockQuery{IdentifiedQuery: IdentifiedQuery{Id: 9999}},
 		Address:      "0xABC",
 	}})
@@ -194,8 +194,8 @@ func TestWSClient_CallerProvidedId_IgnoredInFavourOfSequencer(t *testing.T) {
 // ============================================================================
 
 func TestWSClient_ChainId_CorrectMethod(t *testing.T) {
-	conn := okWS()
-	if _, err := withWS(conn).ChainId(context.Background()); err != nil {
+	conn := okWS(t)
+	if _, err := withWS(t, conn).ChainId(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if req := parseReq(t, conn.lastPayload); req.Method != "eth_chainId" {
@@ -204,8 +204,8 @@ func TestWSClient_ChainId_CorrectMethod(t *testing.T) {
 }
 
 func TestWSClient_BlockNumber_CorrectMethod(t *testing.T) {
-	conn := okWS()
-	if _, err := withWS(conn).BlockNumber(context.Background()); err != nil {
+	conn := okWS(t)
+	if _, err := withWS(t, conn).BlockNumber(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	if req := parseReq(t, conn.lastPayload); req.Method != "eth_blockNumber" {
@@ -214,8 +214,8 @@ func TestWSClient_BlockNumber_CorrectMethod(t *testing.T) {
 }
 
 func TestWSClient_GetBalance_CorrectParams(t *testing.T) {
-	conn := okWS()
-	withWS(conn).GetBalance(context.Background(), BalanceQuery{AddressedQuery: AddressedQuery{Address: "0xABC"}})
+	conn := okWS(t)
+	withWS(t, conn).GetBalance(context.Background(), BalanceQuery{AddressedQuery: AddressedQuery{Address: "0xABC"}})
 	req := parseReq(t, conn.lastPayload)
 	if req.Method != "eth_getBalance" {
 		t.Errorf("expected eth_getBalance, got %s", req.Method)
@@ -228,9 +228,9 @@ func TestWSClient_GetBalance_CorrectParams(t *testing.T) {
 }
 
 func TestWSClient_EstimateGas_UsesSharedOptionalFieldSerialization(t *testing.T) {
-	conn := okWS()
+	conn := okWS(t)
 	query := EstimateGasQuery{From: validAddress, Data: "0x60006000", Value: "0x0"}
-	if _, err := withWS(conn).EstimateGas(context.Background(), query); err != nil {
+	if _, err := withWS(t, conn).EstimateGas(context.Background(), query); err != nil {
 		t.Fatal(err)
 	}
 
@@ -259,14 +259,15 @@ func TestWSClient_EstimateGas_UsesSharedOptionalFieldSerialization(t *testing.T)
 
 func TestWSClient_ResponseRoutedById(t *testing.T) {
 	events := make(chan transport.Message, 8)
-	events <- rpcResp(1, "0xDEAD") // sequencer starts at 1
+	events <- rpcResp(t, 1, "0xDEAD") // sequencer starts at 1
 
 	conn := &mockWSConnection{
 		kind:      transport.WS,
 		events:    events,
 		noRespond: true,
+		sent:      make(chan struct{}),
 	}
-	result, err := withWS(conn).ChainId(context.Background())
+	result, err := withWS(t, conn).ChainId(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -277,15 +278,16 @@ func TestWSClient_ResponseRoutedById(t *testing.T) {
 
 func TestWSClient_WrongIdInResponse_NotDelivered(t *testing.T) {
 	events := make(chan transport.Message, 8)
-	events <- rpcResp(99, "0xBAD") // ID 99 != sequencer ID 1
+	events <- rpcResp(t, 99, "0xBAD") // ID 99 != sequencer ID 1
 
 	conn := &mockWSConnection{
 		kind:      transport.WS,
 		events:    events,
 		timeout:   20 * time.Millisecond,
 		noRespond: true,
+		sent:      make(chan struct{}),
 	}
-	result, err := withWS(conn).ChainId(context.Background())
+	result, err := withWS(t, conn).ChainId(context.Background())
 	if result != nil {
 		t.Errorf("expected nil result when response ID does not match, got %q", result)
 	}
@@ -298,7 +300,7 @@ func TestWSClient_SequentialCalls_EachGetsOwnResponse(t *testing.T) {
 		events: make(chan transport.Message, 8),
 		result: "0x42",
 	}
-	client := withWS(conn)
+	client := withWS(t, conn)
 
 	for i := 0; i < 3; i++ {
 		result, err := client.BlockNumber(context.Background())
@@ -321,7 +323,7 @@ func TestWSClient_TransportError_ReturnsError(t *testing.T) {
 		events: make(chan transport.Message, 8),
 		err:    errors.New("ws send failed"),
 	}
-	if _, err := withWS(conn).ChainId(context.Background()); err == nil {
+	if _, err := withWS(t, conn).ChainId(context.Background()); err == nil {
 		t.Error("expected error when WS transport fails")
 	}
 }
@@ -331,8 +333,8 @@ func TestWSClient_TransportError_ReturnsError(t *testing.T) {
 // ============================================================================
 
 func TestWSClient_MultipleConnections_UsesFirstHealthy(t *testing.T) {
-	first := okWS()
-	second := okWS()
+	first := okWS(t)
+	second := okWS(t)
 
 	mgr := &transport.ConnectionManager{}
 	mgr.AddConnection(first)
@@ -357,7 +359,7 @@ func TestWSClient_MultipleConnections_FallsBackToSecond(t *testing.T) {
 		events: make(chan transport.Message, 8),
 		err:    errors.New("send failed"),
 	}
-	second := okWS()
+	second := okWS(t)
 
 	mgr := &transport.ConnectionManager{}
 	mgr.AddConnection(first)
@@ -394,8 +396,8 @@ func TestWSClient_MultipleConnections_AllFail_ReturnsError(t *testing.T) {
 }
 
 func TestWSClient_MultipleConnections_EachHasOwnStream(t *testing.T) {
-	first := okWS()
-	second := okWS()
+	first := okWS(t)
+	second := okWS(t)
 	if first.Stream() == second.Stream() {
 		t.Error("expected each mock connection to have its own independent stream channel")
 	}
@@ -413,8 +415,9 @@ func TestWSClient_Resources_PendingChannel_ClosedWhenStreamDrops(t *testing.T) {
 		kind:      transport.WS,
 		events:    make(chan transport.Message, 8),
 		noRespond: true,
+		sent:      make(chan struct{}),
 	}
-	client := withWS(conn)
+	client := withWS(t, conn)
 
 	done := make(chan error, 1)
 	go func() {
@@ -423,7 +426,7 @@ func TestWSClient_Resources_PendingChannel_ClosedWhenStreamDrops(t *testing.T) {
 	}()
 
 	// Wait for preProcess to register the pending channel before closing.
-	time.Sleep(20 * time.Millisecond)
+	<-conn.sent
 	close(conn.events)
 
 	select {
@@ -454,8 +457,9 @@ func TestWSClient_Resources_StreamsMap_ClearedWhenStreamDrops(t *testing.T) {
 		kind:      transport.WS,
 		events:    make(chan transport.Message, 8),
 		noRespond: true,
+		sent:      make(chan struct{}),
 	}
-	client := withWS(conn)
+	client := withWS(t, conn)
 
 	done := make(chan error, 1)
 	go func() {
@@ -463,7 +467,7 @@ func TestWSClient_Resources_StreamsMap_ClearedWhenStreamDrops(t *testing.T) {
 		done <- err
 	}()
 
-	time.Sleep(20 * time.Millisecond)
+	<-conn.sent
 	stream := conn.Stream()
 	close(conn.events)
 	<-done
@@ -486,8 +490,9 @@ func TestWSClient_Resources_RejectListener_ClosesPendingChannel(t *testing.T) {
 		events:    make(chan transport.Message, 8),
 		timeout:   20 * time.Millisecond,
 		noRespond: true,
+		sent:      make(chan struct{}),
 	}
-	client := withWS(conn)
+	client := withWS(t, conn)
 
 	// Times out internally, triggering rejectListener.
 	client.ChainId(context.Background())

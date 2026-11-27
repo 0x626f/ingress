@@ -17,13 +17,13 @@ func TestQueriesPreserveV022RequestBytes(t *testing.T) {
 
 func assertQueryGolden(t *testing.T, fixture methodFixture) {
 	t.Helper()
-	mock := okHTTP()
-	var client CoreClient = withHTTP(mock)
+	mock := okHTTP(t)
+	var client CoreClient = withHTTP(t, mock)
 	var payload func() []byte = func() []byte { return mock.lastPayload }
 	if fixture.name == "Subscribe" || fixture.name == "UnSubscribe" {
-		ws := okWS()
+		ws := okWS(t)
 		t.Cleanup(func() { close(ws.events) })
-		client = withWS(ws)
+		client = withWS(t, ws)
 		payload = func() []byte { return ws.lastPayload }
 	}
 	if _, err := invokeMethodFixture(t, client, fixture); err != nil {
@@ -160,4 +160,37 @@ func TestNewFilterQueriesEncodeRequests(t *testing.T) {
 	for _, fixture := range NewFilterFixtures(t) {
 		t.Run(fixture.name, func(t *testing.T) { assertQueryGolden(t, fixture) })
 	}
+}
+
+func TestExtendedQueriesPreserveEmptyAndWildcardValues(t *testing.T) {
+	for _, fixture := range []methodFixture{
+		{"Call", call, CallQuery{}, `[{},"latest"]`},
+		{"EstimateGas", estimateGas, EstimateGasQuery{}, `[{},"latest"]`},
+		{"GetLogs", getLogs, LogsQuery{}, `[{}]`},
+		{"GetLogs", getLogs, LogsQuery{TopicFilter: [][]string{nil, nil}}, `[{}]`},
+		{"GetLogs", getLogs, LogsQuery{TopicFilter: [][]string{{}, {"0xt"}}}, `[{"topics":[[],"0xt"]}]`},
+		{"Subscribe", subscribe, SubscribeQuery{On: SubscriptionNewPendingTransactions}, `["newPendingTransactions"]`},
+		{"Call", call, CallQuery{StateOverride: map[string]AccountOverride{}, BlockOverrides: &BlockOverrides{}}, `[{},"latest",{},{}]`},
+	} {
+		t.Run(fixture.name, func(t *testing.T) {
+			assertQueryGolden(t, fixture)
+			if fixture.name != "Subscribe" {
+				assertHTTPFixture(t, fixture)
+			}
+		})
+	}
+}
+
+func TestLegacyEstimateHexAndSubscriptionExtensionsPreserveBytes(t *testing.T) {
+	for _, fixture := range []methodFixture{
+		{"EstimateGas", estimateGas, EstimateGasQuery{Gas: "0x005208", GasPrice: "0x01", MaxFeePerGas: "0x02", MaxPriorityFeePerGas: "0x01", Nonce: "0x00", Value: "0x00"}, `[{"gas":"0x005208","gasPrice":"0x01","maxFeePerGas":"0x02","maxPriorityFeePerGas":"0x01","nonce":"0x00","value":"0x00"},"latest"]`},
+		{"Subscribe", subscribe, SubscribeQuery{On: "nodeExtension", Address: "0xa"}, `["nodeExtension",{"address":"0xa"}]`},
+		{"Call", call, CallQuery{AccessList: []model.AccessListEntry{{Address: "0xa"}}}, `[{"accessList":[{"address":"0xa","storageKeys":[]}]},"latest"]`},
+	} {
+		t.Run(fixture.name, func(t *testing.T) { assertQueryGolden(t, fixture) })
+	}
+}
+
+func TestFeeHistoryEncodesZeroBlockCount(t *testing.T) {
+	assertQueryGolden(t, methodFixture{"FeeHistory", feeHistory, FeeHistoryQuery{BlockCount: "0"}, `["0x0","latest",[]]`})
 }

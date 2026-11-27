@@ -1,12 +1,13 @@
 package rpc
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"sync"
 
 	"github.com/0x626f/ingress/jsonrpc"
 	"github.com/0x626f/ingress/transport"
-	"golang.org/x/sync/singleflight"
 )
 
 var _ CoreClient = (*ProxyClient)(nil)
@@ -38,7 +39,8 @@ type ProxyClient struct {
 	PreprocessHook  ProxyPreprocessHook
 	PostProcessHook ProxyPostProcessHook
 
-	inflight singleflight.Group
+	inflightMu sync.Mutex
+	inflight   map[string]*proxyFlight
 }
 
 // NewProxyClient wraps client with proxy behavior.
@@ -77,7 +79,12 @@ func (client *ProxyClient) context(ctx context.Context) context.Context {
 	return context.Background()
 }
 
-func (client *ProxyClient) call(ctx context.Context, method string, query any, fn func(context.Context) (any, error)) (any, error) {
+func (client *ProxyClient) call(
+	ctx context.Context,
+	method string,
+	query any,
+	fn func(context.Context) (any, error),
+) (any, error) {
 	if client == nil || client.client == nil {
 		return nil, fmt.Errorf("nil proxy client")
 	}
@@ -88,22 +95,22 @@ func (client *ProxyClient) call(ctx context.Context, method string, query any, f
 		}
 	}
 
-	var run func() (any, error)
+	var result any
+	var err error
 	if client.InflightCache {
 		key := proxyKey(method, query)
-		run = func() (any, error) {
-			result, err, _ := client.inflight.Do(key, func() (any, error) {
-				return fn(ctx)
-			})
-			return result, err
+		flight, owner := client.acquireFlight(key)
+		if owner {
+			result, err = fn(ctx)
+			client.finishFlight(key, flight, result, err)
+			result = cloneProxyResult(result)
+		} else {
+			result, err = waitProxyFlight(ctx, flight)
 		}
 	} else {
-		run = func() (any, error) {
-			return fn(ctx)
-		}
+		result, err = fn(ctx)
 	}
 
-	result, err := run()
 	if client.PostProcessHook != nil {
 		if hookErr := client.PostProcessHook(ctx, method, query, result, err); hookErr != nil && err == nil {
 			err = hookErr
@@ -112,7 +119,12 @@ func (client *ProxyClient) call(ctx context.Context, method string, query any, f
 	return result, err
 }
 
-func (client *ProxyClient) bytes(ctx context.Context, method string, query any, fn func(context.Context) ([]byte, error)) ([]byte, error) {
+func (client *ProxyClient) bytes(
+	ctx context.Context,
+	method string,
+	query any,
+	fn func(context.Context) ([]byte, error),
+) ([]byte, error) {
 	result, err := client.call(ctx, method, query, func(ctx context.Context) (any, error) {
 		return fn(ctx)
 	})
@@ -208,42 +220,58 @@ func (client *ProxyClient) GetLogs(ctx context.Context, query LogsQuery) ([]byte
 
 // GetBlockReceipts calls eth_getBlockReceipts.
 func (client *ProxyClient) GetBlockReceipts(ctx context.Context, query BlockQuery) ([]byte, error) {
-	return client.bytes(ctx, "GetBlockReceipts", query, func(ctx context.Context) ([]byte, error) { return client.client.GetBlockReceipts(ctx, query) })
+	return client.bytes(ctx, "GetBlockReceipts", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.GetBlockReceipts(ctx, query)
+	})
 }
 
 // GasPrice calls eth_gasPrice.
 func (client *ProxyClient) GasPrice(ctx context.Context) ([]byte, error) {
-	return client.bytes(ctx, "GasPrice", nil, func(ctx context.Context) ([]byte, error) { return client.client.GasPrice(ctx) })
+	return client.bytes(ctx, "GasPrice", nil, func(ctx context.Context) ([]byte, error) {
+		return client.client.GasPrice(ctx)
+	})
 }
 
 // MaxPriorityFeePerGas calls eth_maxPriorityFeePerGas.
 func (client *ProxyClient) MaxPriorityFeePerGas(ctx context.Context) ([]byte, error) {
-	return client.bytes(ctx, "MaxPriorityFeePerGas", nil, func(ctx context.Context) ([]byte, error) { return client.client.MaxPriorityFeePerGas(ctx) })
+	return client.bytes(ctx, "MaxPriorityFeePerGas", nil, func(ctx context.Context) ([]byte, error) {
+		return client.client.MaxPriorityFeePerGas(ctx)
+	})
 }
 
 // BlobBaseFee calls eth_blobBaseFee.
 func (client *ProxyClient) BlobBaseFee(ctx context.Context) ([]byte, error) {
-	return client.bytes(ctx, "BlobBaseFee", nil, func(ctx context.Context) ([]byte, error) { return client.client.BlobBaseFee(ctx) })
+	return client.bytes(ctx, "BlobBaseFee", nil, func(ctx context.Context) ([]byte, error) {
+		return client.client.BlobBaseFee(ctx)
+	})
 }
 
 // FeeHistory calls eth_feeHistory.
 func (client *ProxyClient) FeeHistory(ctx context.Context, query FeeHistoryQuery) ([]byte, error) {
-	return client.bytes(ctx, "FeeHistory", query, func(ctx context.Context) ([]byte, error) { return client.client.FeeHistory(ctx, query) })
+	return client.bytes(ctx, "FeeHistory", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.FeeHistory(ctx, query)
+	})
 }
 
 // NetVersion calls net_version.
 func (client *ProxyClient) NetVersion(ctx context.Context) ([]byte, error) {
-	return client.bytes(ctx, "NetVersion", nil, func(ctx context.Context) ([]byte, error) { return client.client.NetVersion(ctx) })
+	return client.bytes(ctx, "NetVersion", nil, func(ctx context.Context) ([]byte, error) {
+		return client.client.NetVersion(ctx)
+	})
 }
 
 // Syncing calls eth_syncing.
 func (client *ProxyClient) Syncing(ctx context.Context) ([]byte, error) {
-	return client.bytes(ctx, "Syncing", nil, func(ctx context.Context) ([]byte, error) { return client.client.Syncing(ctx) })
+	return client.bytes(ctx, "Syncing", nil, func(ctx context.Context) ([]byte, error) {
+		return client.client.Syncing(ctx)
+	})
 }
 
 // ClientVersion calls web3_clientVersion.
 func (client *ProxyClient) ClientVersion(ctx context.Context) ([]byte, error) {
-	return client.bytes(ctx, "ClientVersion", nil, func(ctx context.Context) ([]byte, error) { return client.client.ClientVersion(ctx) })
+	return client.bytes(ctx, "ClientVersion", nil, func(ctx context.Context) ([]byte, error) {
+		return client.client.ClientVersion(ctx)
+	})
 }
 
 // GetBlockTransactionCountByHash calls eth_getBlockTransactionCountByHash.
@@ -254,21 +282,30 @@ func (client *ProxyClient) GetBlockTransactionCountByHash(ctx context.Context, q
 }
 
 // GetBlockTransactionCountByNumber calls eth_getBlockTransactionCountByNumber.
-func (client *ProxyClient) GetBlockTransactionCountByNumber(ctx context.Context, query BlockQuery) ([]byte, error) {
+func (client *ProxyClient) GetBlockTransactionCountByNumber(
+	ctx context.Context,
+	query BlockQuery,
+) ([]byte, error) {
 	return client.bytes(ctx, "GetBlockTransactionCountByNumber", query, func(ctx context.Context) ([]byte, error) {
 		return client.client.GetBlockTransactionCountByNumber(ctx, query)
 	})
 }
 
 // GetTransactionByBlockHashAndIndex calls eth_getTransactionByBlockHashAndIndex.
-func (client *ProxyClient) GetTransactionByBlockHashAndIndex(ctx context.Context, query BlockIndexQuery) ([]byte, error) {
+func (client *ProxyClient) GetTransactionByBlockHashAndIndex(
+	ctx context.Context,
+	query BlockIndexQuery,
+) ([]byte, error) {
 	return client.bytes(ctx, "GetTransactionByBlockHashAndIndex", query, func(ctx context.Context) ([]byte, error) {
 		return client.client.GetTransactionByBlockHashAndIndex(ctx, query)
 	})
 }
 
 // GetTransactionByBlockNumberAndIndex calls eth_getTransactionByBlockNumberAndIndex.
-func (client *ProxyClient) GetTransactionByBlockNumberAndIndex(ctx context.Context, query BlockIndexQuery) ([]byte, error) {
+func (client *ProxyClient) GetTransactionByBlockNumberAndIndex(
+	ctx context.Context,
+	query BlockIndexQuery,
+) ([]byte, error) {
 	return client.bytes(ctx, "GetTransactionByBlockNumberAndIndex", query, func(ctx context.Context) ([]byte, error) {
 		return client.client.GetTransactionByBlockNumberAndIndex(ctx, query)
 	})
@@ -276,75 +313,181 @@ func (client *ProxyClient) GetTransactionByBlockNumberAndIndex(ctx context.Conte
 
 // GetUncleCountByBlockHash calls eth_getUncleCountByBlockHash.
 func (client *ProxyClient) GetUncleCountByBlockHash(ctx context.Context, query BlockQuery) ([]byte, error) {
-	return client.bytes(ctx, "GetUncleCountByBlockHash", query, func(ctx context.Context) ([]byte, error) { return client.client.GetUncleCountByBlockHash(ctx, query) })
+	return client.bytes(ctx, "GetUncleCountByBlockHash", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.GetUncleCountByBlockHash(ctx, query)
+	})
 }
 
 // GetUncleCountByBlockNumber calls eth_getUncleCountByBlockNumber.
 func (client *ProxyClient) GetUncleCountByBlockNumber(ctx context.Context, query BlockQuery) ([]byte, error) {
-	return client.bytes(ctx, "GetUncleCountByBlockNumber", query, func(ctx context.Context) ([]byte, error) { return client.client.GetUncleCountByBlockNumber(ctx, query) })
+	return client.bytes(ctx, "GetUncleCountByBlockNumber", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.GetUncleCountByBlockNumber(ctx, query)
+	})
 }
 
 // GetProof calls eth_getProof.
 func (client *ProxyClient) GetProof(ctx context.Context, query ProofQuery) ([]byte, error) {
-	return client.bytes(ctx, "GetProof", query, func(ctx context.Context) ([]byte, error) { return client.client.GetProof(ctx, query) })
+	return client.bytes(ctx, "GetProof", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.GetProof(ctx, query)
+	})
 }
 
 // CreateAccessList calls eth_createAccessList.
 func (client *ProxyClient) CreateAccessList(ctx context.Context, query CallQuery) ([]byte, error) {
-	return client.bytes(ctx, "CreateAccessList", query, func(ctx context.Context) ([]byte, error) { return client.client.CreateAccessList(ctx, query) })
+	return client.bytes(ctx, "CreateAccessList", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.CreateAccessList(ctx, query)
+	})
 }
 
 // SimulateV1 calls eth_simulateV1.
 func (client *ProxyClient) SimulateV1(ctx context.Context, query SimulateV1Query) ([]byte, error) {
-	return client.bytes(ctx, "SimulateV1", query, func(ctx context.Context) ([]byte, error) { return client.client.SimulateV1(ctx, query) })
+	return client.bytes(ctx, "SimulateV1", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.SimulateV1(ctx, query)
+	})
 }
 
 // NetListening calls net_listening.
 func (client *ProxyClient) NetListening(ctx context.Context) ([]byte, error) {
-	return client.bytes(ctx, "NetListening", nil, func(ctx context.Context) ([]byte, error) { return client.client.NetListening(ctx) })
+	return client.bytes(ctx, "NetListening", nil, func(ctx context.Context) ([]byte, error) {
+		return client.client.NetListening(ctx)
+	})
 }
 
 // NetPeerCount calls net_peerCount.
 func (client *ProxyClient) NetPeerCount(ctx context.Context) ([]byte, error) {
-	return client.bytes(ctx, "NetPeerCount", nil, func(ctx context.Context) ([]byte, error) { return client.client.NetPeerCount(ctx) })
+	return client.bytes(ctx, "NetPeerCount", nil, func(ctx context.Context) ([]byte, error) {
+		return client.client.NetPeerCount(ctx)
+	})
 }
 
 // Sha3 calls web3_sha3.
 func (client *ProxyClient) Sha3(ctx context.Context, query Sha3Query) ([]byte, error) {
-	return client.bytes(ctx, "Sha3", query, func(ctx context.Context) ([]byte, error) { return client.client.Sha3(ctx, query) })
+	return client.bytes(ctx, "Sha3", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.Sha3(ctx, query)
+	})
 }
 
 // NewFilter calls eth_newFilter.
 func (client *ProxyClient) NewFilter(ctx context.Context, query LogsQuery) ([]byte, error) {
-	return client.bytes(ctx, "NewFilter", query, func(ctx context.Context) ([]byte, error) { return client.client.NewFilter(ctx, query) })
+	return client.bytes(ctx, "NewFilter", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.NewFilter(ctx, query)
+	})
 }
 
 // NewBlockFilter calls eth_newBlockFilter.
 func (client *ProxyClient) NewBlockFilter(ctx context.Context) ([]byte, error) {
-	return client.bytes(ctx, "NewBlockFilter", nil, func(ctx context.Context) ([]byte, error) { return client.client.NewBlockFilter(ctx) })
+	return client.bytes(ctx, "NewBlockFilter", nil, func(ctx context.Context) ([]byte, error) {
+		return client.client.NewBlockFilter(ctx)
+	})
 }
 
 // NewPendingTransactionFilter calls eth_newPendingTransactionFilter.
 func (client *ProxyClient) NewPendingTransactionFilter(ctx context.Context) ([]byte, error) {
-	return client.bytes(ctx, "NewPendingTransactionFilter", nil, func(ctx context.Context) ([]byte, error) { return client.client.NewPendingTransactionFilter(ctx) })
+	return client.bytes(ctx, "NewPendingTransactionFilter", nil, func(ctx context.Context) ([]byte, error) {
+		return client.client.NewPendingTransactionFilter(ctx)
+	})
 }
 
 // GetFilterChanges calls eth_getFilterChanges.
 func (client *ProxyClient) GetFilterChanges(ctx context.Context, query FilterQuery) ([]byte, error) {
-	return client.bytes(ctx, "GetFilterChanges", query, func(ctx context.Context) ([]byte, error) { return client.client.GetFilterChanges(ctx, query) })
+	return client.bytes(ctx, "GetFilterChanges", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.GetFilterChanges(ctx, query)
+	})
 }
 
 // GetFilterLogs calls eth_getFilterLogs.
 func (client *ProxyClient) GetFilterLogs(ctx context.Context, query FilterQuery) ([]byte, error) {
-	return client.bytes(ctx, "GetFilterLogs", query, func(ctx context.Context) ([]byte, error) { return client.client.GetFilterLogs(ctx, query) })
+	return client.bytes(ctx, "GetFilterLogs", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.GetFilterLogs(ctx, query)
+	})
 }
 
 // UninstallFilter calls eth_uninstallFilter.
 func (client *ProxyClient) UninstallFilter(ctx context.Context, query FilterQuery) ([]byte, error) {
-	return client.bytes(ctx, "UninstallFilter", query, func(ctx context.Context) ([]byte, error) { return client.client.UninstallFilter(ctx, query) })
+	return client.bytes(ctx, "UninstallFilter", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.UninstallFilter(ctx, query)
+	})
 }
 
-func (client *ProxyClient) Subscribe(ctx context.Context, query SubscribeQuery) (transport.Subscription, transport.RStream, error) {
+// Batch calls typed methods with coalescing and hooks for each input element.
+// Elements share in-flight entries with single calls using the same proxy key.
+func (client *ProxyClient) Batch(ctx context.Context, calls []BatchCall) ([]BatchResult, error) {
+	results := make([]BatchResult, len(calls))
+	if len(calls) == 0 {
+		return results, nil
+	}
+	if client == nil || client.client == nil {
+		return nil, fmt.Errorf("nil proxy client")
+	}
+	requests, err := validateBatch(calls)
+	if err != nil {
+		return nil, err
+	}
+	ctx = client.context(ctx)
+	flights := make([]*proxyFlight, len(calls))
+	keys := make([]string, len(calls))
+	owned := make([]int, 0, len(calls))
+	outgoing := make([]BatchCall, 0, len(calls))
+	for index, request := range requests {
+		if client.PreprocessHook != nil {
+			if err := client.PreprocessHook(ctx, request.name, request.call.Query); err != nil {
+				results[index].Err = err
+				continue
+			}
+		}
+		owner := true
+		if client.InflightCache {
+			keys[index] = proxyKey(request.name, request.call.Query)
+			flights[index], owner = client.acquireFlight(keys[index])
+		} else {
+			flights[index] = &proxyFlight{done: make(chan struct{})}
+		}
+		if owner {
+			owned = append(owned, index)
+			outgoing = append(outgoing, request.call)
+		}
+	}
+	var batchErr error
+	if len(outgoing) > 0 {
+		returned, err := client.client.Batch(ctx, outgoing)
+		batchErr = err
+		if err == nil && len(returned) != len(outgoing) {
+			batchErr = fmt.Errorf("%w: unexpected result count", ErrInvalidBatchResponse)
+		}
+		for position, index := range owned {
+			if batchErr != nil {
+				client.finishFlight(keys[index], flights[index], nil, batchErr)
+			} else {
+				client.finishFlight(keys[index], flights[index], returned[position].Result, returned[position].Err)
+			}
+		}
+	}
+	for index, flight := range flights {
+		if flight == nil {
+			continue
+		}
+		value, err := waitProxyFlight(ctx, flight)
+		var result []byte
+		if value != nil {
+			result = value.([]byte)
+		}
+		if client.PostProcessHook != nil {
+			if hookErr := client.PostProcessHook(ctx, requests[index].name, calls[index].Query, result, err); hookErr != nil && err == nil {
+				err = hookErr
+			}
+		}
+		results[index] = BatchResult{Result: result, Err: err}
+	}
+	if batchErr != nil {
+		return nil, batchErr
+	}
+	return results, nil
+}
+
+func (client *ProxyClient) Subscribe(
+	ctx context.Context,
+	query SubscribeQuery,
+) (transport.Subscription, transport.RStream, error) {
 	result, err := client.call(ctx, "Subscribe", query, func(ctx context.Context) (any, error) {
 		subscription, stream, err := client.client.Subscribe(ctx, query)
 		return struct {
@@ -366,4 +509,51 @@ func (client *ProxyClient) UnSubscribe(ctx context.Context, query UnSubscribeQue
 	return client.bytes(ctx, "UnSubscribe", query, func(ctx context.Context) ([]byte, error) {
 		return client.client.UnSubscribe(ctx, query)
 	})
+}
+
+// proxyFlight publishes a result when done closes. Each caller receives its own bytes.
+type proxyFlight struct {
+	done   chan struct{}
+	result any
+	err    error
+}
+
+func (client *ProxyClient) acquireFlight(key string) (*proxyFlight, bool) {
+	client.inflightMu.Lock()
+	defer client.inflightMu.Unlock()
+	if flight := client.inflight[key]; flight != nil {
+		return flight, false
+	}
+	if client.inflight == nil {
+		client.inflight = make(map[string]*proxyFlight)
+	}
+	flight := &proxyFlight{done: make(chan struct{})}
+	client.inflight[key] = flight
+	return flight, true
+}
+
+func (client *ProxyClient) finishFlight(key string, flight *proxyFlight, result any, err error) {
+	client.inflightMu.Lock()
+	flight.result, flight.err = cloneProxyResult(result), err
+	if key != "" {
+		delete(client.inflight, key)
+	}
+	close(flight.done)
+	client.inflightMu.Unlock()
+}
+
+func cloneProxyResult(result any) any {
+	if raw, ok := result.([]byte); ok {
+		return bytes.Clone(raw)
+	}
+	return result
+}
+
+func waitProxyFlight(ctx context.Context, flight *proxyFlight) (any, error) {
+	select {
+	case <-flight.done:
+		return cloneProxyResult(flight.result), flight.err
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
 }

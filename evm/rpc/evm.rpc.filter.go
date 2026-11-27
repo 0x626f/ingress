@@ -11,7 +11,7 @@ import (
 
 // NewFilter calls eth_newFilter.
 func (client *ThinClient) NewFilter(ctx context.Context, query LogsQuery) ([]byte, error) {
-	fields, err := validateLogsQuery(query)
+	fields, err := validateLogFilter(newFilter, query)
 	if err != nil {
 		return nil, err
 	}
@@ -61,7 +61,11 @@ func (client *ThinClient) removeFilter(id string) {
 	client.filters.mu.Unlock()
 }
 
-func (client *ThinClient) createFilter(ctx context.Context, builder func(*QueryParams) ([]byte, error), params *QueryParams) ([]byte, error) {
+func (client *ThinClient) createFilter(
+	ctx context.Context,
+	builder func(*QueryParams) ([]byte, error),
+	params *QueryParams,
+) ([]byte, error) {
 	result, _, connection, err := client.handleOn(ctx, builder, params, nil)
 	if err == nil && len(result) > 0 {
 		client.filters.mu.Lock()
@@ -71,11 +75,17 @@ func (client *ThinClient) createFilter(ctx context.Context, builder func(*QueryP
 	return result, err
 }
 
-func (client *ThinClient) filterCall(ctx context.Context, method string, builder func(*QueryParams) ([]byte, error), query FilterQuery) ([]byte, error) {
-	if err := requireQueryField(method, "filter id", query.FilterID); err != nil {
+func (client *ThinClient) filterCall(
+	ctx context.Context,
+	method string,
+	builder func(*QueryParams) ([]byte, error),
+	query FilterQuery,
+) ([]byte, error) {
+	params, err := prepareFilterQuery(method, query)
+	if err != nil {
 		return nil, err
 	}
-	result, _, _, err := client.handleOn(ctx, builder, QueryWithId(query.Id, query.FilterID), client.filterConnection(query.FilterID))
+	result, _, _, err := client.handleOn(ctx, builder, params, client.filterConnection(query.FilterID))
 	if method == uninstallFilter || filterNotFound(err) {
 		client.removeFilter(query.FilterID)
 	}

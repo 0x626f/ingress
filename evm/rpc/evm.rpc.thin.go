@@ -27,7 +27,12 @@ type ThinClient struct {
 	listeners              map[string]transport.RWStream             // subscription to listener
 }
 
-func newThinClient(kind transport.Protocol, manager *transport.ConnectionManager, sequencer *transport.SequenceGenerator, subStreamSize int) *ThinClient {
+func newThinClient(
+	kind transport.Protocol,
+	manager *transport.ConnectionManager,
+	sequencer *transport.SequenceGenerator,
+	subStreamSize int,
+) *ThinClient {
 	if subStreamSize == 0 {
 		subStreamSize = 64
 	}
@@ -62,7 +67,14 @@ func (client *ThinClient) preProcess(params *QueryParams) {
 	client.mu.Unlock()
 }
 
-func (client *ThinClient) postProcess(ctx context.Context, stream transport.RStream, timeout time.Duration, params *QueryParams, result []byte, failed bool) []byte {
+func (client *ThinClient) postProcess(
+	ctx context.Context,
+	stream transport.RStream,
+	timeout time.Duration,
+	params *QueryParams,
+	result []byte,
+	failed bool,
+) []byte {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -229,12 +241,21 @@ func (client *ThinClient) respond(source transport.RStream, message transport.Me
 	}
 }
 
-func (client *ThinClient) handle(ctx context.Context, call func(*QueryParams) ([]byte, error), params *QueryParams) ([]byte, transport.RStream, error) {
+func (client *ThinClient) handle(
+	ctx context.Context,
+	call func(*QueryParams) ([]byte, error),
+	params *QueryParams,
+) ([]byte, transport.RStream, error) {
 	result, stream, _, err := client.handleOn(ctx, call, params, nil)
 	return result, stream, err
 }
 
-func (client *ThinClient) handleOn(ctx context.Context, call func(*QueryParams) ([]byte, error), params *QueryParams, connection transport.Connection) (result []byte, stream transport.RStream, selected transport.Connection, err error) {
+func (client *ThinClient) handleOn(
+	ctx context.Context,
+	call func(*QueryParams) ([]byte, error),
+	params *QueryParams,
+	connection transport.Connection,
+) (result []byte, stream transport.RStream, selected transport.Connection, err error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}

@@ -11,8 +11,8 @@ import (
 )
 
 func TestClient_ChainId_Method(t *testing.T) {
-	conn := okHTTP()
-	if _, err := withHTTP(conn).ChainId(context.Background()); err != nil {
+	conn := okHTTP(t)
+	if _, err := withHTTP(t, conn).ChainId(context.Background()); err != nil {
 		t.Fatal(err)
 	}
 	req := parseReq(t, conn.lastPayload)
@@ -31,8 +31,8 @@ func TestClient_ChainId_Method(t *testing.T) {
 // ============================================================================
 
 func TestClient_BlockNumber_Method(t *testing.T) {
-	conn := &mockConnection{kind: transport.HTTP, response: rpcResp(1, "0x1234")}
-	_, err := withHTTP(conn).BlockNumber(context.Background())
+	conn := &mockConnection{kind: transport.HTTP, response: rpcResp(t, 1, "0x1234")}
+	_, err := withHTTP(t, conn).BlockNumber(context.Background())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -47,8 +47,8 @@ func TestClient_BlockNumber_Method(t *testing.T) {
 // ============================================================================
 
 func TestClient_GetBalance_DefaultBlockLatest(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetBalance(context.Background(), BalanceQuery{AddressedQuery: AddressedQuery{Address: "0xABC"}})
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetBalance(context.Background(), BalanceQuery{AddressedQuery: AddressedQuery{Address: "0xABC"}})
 	req := parseReq(t, conn.lastPayload)
 	if req.Method != "eth_getBalance" {
 		t.Errorf("expected eth_getBalance, got %s", req.Method)
@@ -61,8 +61,8 @@ func TestClient_GetBalance_DefaultBlockLatest(t *testing.T) {
 }
 
 func TestClient_GetBalance_CustomBlockTag(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetBalance(context.Background(), BalanceQuery{AddressedQuery: AddressedQuery{
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetBalance(context.Background(), BalanceQuery{AddressedQuery: AddressedQuery{
 		OnBlockQuery: OnBlockQuery{BlockTag: BlockTagEarliest},
 		Address:      "0xABC",
 	}})
@@ -78,8 +78,8 @@ func TestClient_GetBalance_CustomBlockTag(t *testing.T) {
 // ============================================================================
 
 func TestClient_GetCode_MethodAndParams(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetCode(context.Background(), CodeQuery{AddressedQuery: AddressedQuery{Address: "0xDEF"}})
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetCode(context.Background(), CodeQuery{AddressedQuery: AddressedQuery{Address: "0xDEF"}})
 	req := parseReq(t, conn.lastPayload)
 	if req.Method != "eth_getCode" {
 		t.Errorf("expected eth_getCode, got %s", req.Method)
@@ -96,9 +96,9 @@ func TestClient_GetCode_MethodAndParams(t *testing.T) {
 // ============================================================================
 
 func TestClient_GetStorageAt_PreservesExplicitHexZeroSlot(t *testing.T) {
-	conn := okHTTP()
+	conn := okHTTP(t)
 	query := GetStorageQuery{AddressedQuery: AddressedQuery{Address: validAddress}, Slot: "0x0"}
-	if _, err := withHTTP(conn).GetStorageAt(context.Background(), query); err != nil {
+	if _, err := withHTTP(t, conn).GetStorageAt(context.Background(), query); err != nil {
 		t.Fatal(err)
 	}
 
@@ -118,9 +118,9 @@ func TestClient_GetStorageAt_PreservesExplicitHexZeroSlot(t *testing.T) {
 }
 
 func TestClient_GetStorageAt_ConvertsDecimalZeroSlot(t *testing.T) {
-	conn := okHTTP()
+	conn := okHTTP(t)
 	query := GetStorageQuery{AddressedQuery: AddressedQuery{Address: validAddress}, Slot: "0"}
-	if _, err := withHTTP(conn).GetStorageAt(context.Background(), query); err != nil {
+	if _, err := withHTTP(t, conn).GetStorageAt(context.Background(), query); err != nil {
 		t.Fatal(err)
 	}
 
@@ -136,8 +136,8 @@ func TestClient_GetStorageAt_ConvertsDecimalZeroSlot(t *testing.T) {
 // ============================================================================
 
 func TestClient_Call_MethodAndParams(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).Call(context.Background(), CallQuery{
+	conn := okHTTP(t)
+	withHTTP(t, conn).Call(context.Background(), CallQuery{
 		OnBlockQuery: OnBlockQuery{BlockTag: BlockTagLatest},
 		To:           validAddress,
 		Data:         "0xdeadbeef",
@@ -164,8 +164,8 @@ func TestClient_Call_MethodAndParams(t *testing.T) {
 }
 
 func TestClient_Call_OmitsUnsetOptionalFields(t *testing.T) {
-	conn := okHTTP()
-	if _, err := withHTTP(conn).Call(context.Background(), CallQuery{}); err != nil {
+	conn := okHTTP(t)
+	if _, err := withHTTP(t, conn).Call(context.Background(), CallQuery{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -191,8 +191,8 @@ func TestClient_Call_OmitsUnsetOptionalFields(t *testing.T) {
 }
 
 func TestClient_Call_ContractCreationOmitsTo(t *testing.T) {
-	conn := okHTTP()
-	if _, err := withHTTP(conn).Call(context.Background(), CallQuery{Data: "0x60006000"}); err != nil {
+	conn := okHTTP(t)
+	if _, err := withHTTP(t, conn).Call(context.Background(), CallQuery{Data: "0x60006000"}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -216,8 +216,8 @@ func TestClient_Call_ContractCreationOmitsTo(t *testing.T) {
 }
 
 func TestClient_Call_PreservesZeroAddress(t *testing.T) {
-	conn := okHTTP()
-	if _, err := withHTTP(conn).Call(context.Background(), CallQuery{To: zeroAddress}); err != nil {
+	conn := okHTTP(t)
+	if _, err := withHTTP(t, conn).Call(context.Background(), CallQuery{To: zeroAddress}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -233,8 +233,8 @@ func TestClient_Call_PreservesZeroAddress(t *testing.T) {
 }
 
 func TestClient_Call_CustomBlockTag(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).Call(context.Background(), CallQuery{OnBlockQuery: OnBlockQuery{BlockTag: "pending"}, To: "0x0"})
+	conn := okHTTP(t)
+	withHTTP(t, conn).Call(context.Background(), CallQuery{OnBlockQuery: OnBlockQuery{BlockTag: "pending"}, To: "0x0"})
 	var params []jsonrpc.RawMessage
 	jsonrpc.Unmarshal(parseReq(t, conn.lastPayload).Params, &params)
 	var tag string
@@ -249,8 +249,8 @@ func TestClient_Call_CustomBlockTag(t *testing.T) {
 // ============================================================================
 
 func TestClient_EstimateGas_NonEmptyToIsSerialized(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).EstimateGas(context.Background(), EstimateGasQuery{To: validAddress})
+	conn := okHTTP(t)
+	withHTTP(t, conn).EstimateGas(context.Background(), EstimateGasQuery{To: validAddress})
 	req := parseReq(t, conn.lastPayload)
 	if req.Method != "eth_estimateGas" {
 		t.Errorf("expected eth_estimateGas, got %s", req.Method)
@@ -270,9 +270,9 @@ func TestClient_EstimateGas_NonEmptyToIsSerialized(t *testing.T) {
 }
 
 func TestClient_EstimateGas_ContractCreationOmitsTo(t *testing.T) {
-	conn := okHTTP()
+	conn := okHTTP(t)
 	query := EstimateGasQuery{From: validAddress, Data: "0x60006000"}
-	if _, err := withHTTP(conn).EstimateGas(context.Background(), query); err != nil {
+	if _, err := withHTTP(t, conn).EstimateGas(context.Background(), query); err != nil {
 		t.Fatal(err)
 	}
 
@@ -296,8 +296,8 @@ func TestClient_EstimateGas_ContractCreationOmitsTo(t *testing.T) {
 }
 
 func TestClient_EstimateGas_OmitsEveryUnsetOptionalField(t *testing.T) {
-	conn := okHTTP()
-	if _, err := withHTTP(conn).EstimateGas(context.Background(), EstimateGasQuery{}); err != nil {
+	conn := okHTTP(t)
+	if _, err := withHTTP(t, conn).EstimateGas(context.Background(), EstimateGasQuery{}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -311,8 +311,8 @@ func TestClient_EstimateGas_OmitsEveryUnsetOptionalField(t *testing.T) {
 }
 
 func TestClient_EstimateGas_AllFields_HexEncoded(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).EstimateGas(context.Background(), EstimateGasQuery{
+	conn := okHTTP(t)
+	withHTTP(t, conn).EstimateGas(context.Background(), EstimateGasQuery{
 		To:                   "0xTo",
 		From:                 "0xFrom",
 		Data:                 "0xData",
@@ -346,7 +346,7 @@ func TestClient_EstimateGas_AllFields_HexEncoded(t *testing.T) {
 }
 
 func TestClient_EstimateGas_PreservesExplicitHexZeroQuantities(t *testing.T) {
-	conn := okHTTP()
+	conn := okHTTP(t)
 	query := EstimateGasQuery{
 		Gas:                  "0x0",
 		GasPrice:             "0x0",
@@ -355,7 +355,7 @@ func TestClient_EstimateGas_PreservesExplicitHexZeroQuantities(t *testing.T) {
 		Value:                "0x0",
 		Nonce:                "0x0",
 	}
-	if _, err := withHTTP(conn).EstimateGas(context.Background(), query); err != nil {
+	if _, err := withHTTP(t, conn).EstimateGas(context.Background(), query); err != nil {
 		t.Fatal(err)
 	}
 
@@ -371,8 +371,8 @@ func TestClient_EstimateGas_PreservesExplicitHexZeroQuantities(t *testing.T) {
 }
 
 func TestClient_EstimateGas_PreservesZeroAddresses(t *testing.T) {
-	conn := okHTTP()
-	if _, err := withHTTP(conn).EstimateGas(context.Background(), EstimateGasQuery{To: zeroAddress, From: zeroAddress}); err != nil {
+	conn := okHTTP(t)
+	if _, err := withHTTP(t, conn).EstimateGas(context.Background(), EstimateGasQuery{To: zeroAddress, From: zeroAddress}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -388,8 +388,8 @@ func TestClient_EstimateGas_PreservesZeroAddresses(t *testing.T) {
 }
 
 func TestClient_EstimateGas_DefaultsUnsetBlockAndSerializesExplicitBlock(t *testing.T) {
-	conn := okHTTP()
-	client := withHTTP(conn)
+	conn := okHTTP(t)
+	client := withHTTP(t, conn)
 	if _, err := client.EstimateGas(context.Background(), EstimateGasQuery{}); err != nil {
 		t.Fatal(err)
 	}
@@ -422,8 +422,8 @@ func TestClient_EstimateGas_DefaultsUnsetBlockAndSerializesExplicitBlock(t *test
 // ============================================================================
 
 func TestClient_SendRawTransaction_MethodAndParams(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).SendRawTransaction(context.Background(), TransactionQuery{Signed: "0xSignedTx"})
+	conn := okHTTP(t)
+	withHTTP(t, conn).SendRawTransaction(context.Background(), TransactionQuery{Signed: "0xSignedTx"})
 	req := parseReq(t, conn.lastPayload)
 	if req.Method != "eth_sendRawTransaction" {
 		t.Errorf("expected eth_sendRawTransaction, got %s", req.Method)
@@ -440,8 +440,8 @@ func TestClient_SendRawTransaction_MethodAndParams(t *testing.T) {
 // ============================================================================
 
 func TestClient_GetTransactionByHash_MethodAndParams(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetTransactionByHash(context.Background(), TransactionQuery{Hash: "0xHash"})
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetTransactionByHash(context.Background(), TransactionQuery{Hash: "0xHash"})
 	req := parseReq(t, conn.lastPayload)
 	if req.Method != "eth_getTransactionByHash" {
 		t.Errorf("expected eth_getTransactionByHash, got %s", req.Method)
@@ -458,8 +458,8 @@ func TestClient_GetTransactionByHash_MethodAndParams(t *testing.T) {
 // ============================================================================
 
 func TestClient_GetTransactionReceipt_MethodAndParams(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetTransactionReceipt(context.Background(), TransactionQuery{Hash: "0xHash"})
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetTransactionReceipt(context.Background(), TransactionQuery{Hash: "0xHash"})
 	req := parseReq(t, conn.lastPayload)
 	if req.Method != "eth_getTransactionReceipt" {
 		t.Errorf("expected eth_getTransactionReceipt, got %s", req.Method)
@@ -476,8 +476,8 @@ func TestClient_GetTransactionReceipt_MethodAndParams(t *testing.T) {
 // ============================================================================
 
 func TestClient_GetTransactionCount_MethodAndParams(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetTransactionCount(context.Background(), AddressedQuery{Address: "0xAddr"})
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetTransactionCount(context.Background(), AddressedQuery{Address: "0xAddr"})
 	req := parseReq(t, conn.lastPayload)
 	if req.Method != "eth_getTransactionCount" {
 		t.Errorf("expected eth_getTransactionCount, got %s", req.Method)
@@ -494,8 +494,8 @@ func TestClient_GetTransactionCount_MethodAndParams(t *testing.T) {
 // ============================================================================
 
 func TestClient_GetBlockByNumber_DefaultsToLatest(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetBlockByNumber(context.Background(), BlockQuery{})
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetBlockByNumber(context.Background(), BlockQuery{})
 	req := parseReq(t, conn.lastPayload)
 	if req.Method != "eth_getBlockByNumber" {
 		t.Errorf("expected eth_getBlockByNumber, got %s", req.Method)
@@ -510,8 +510,8 @@ func TestClient_GetBlockByNumber_DefaultsToLatest(t *testing.T) {
 }
 
 func TestClient_GetBlockByNumber_NumberConvertedToHex(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetBlockByNumber(context.Background(), BlockQuery{Number: "1000"})
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetBlockByNumber(context.Background(), BlockQuery{Number: "1000"})
 	var params []jsonrpc.RawMessage
 	jsonrpc.Unmarshal(parseReq(t, conn.lastPayload).Params, &params)
 	var tag string
@@ -522,8 +522,8 @@ func TestClient_GetBlockByNumber_NumberConvertedToHex(t *testing.T) {
 }
 
 func TestClient_GetBlockByNumber_PreservesExplicitHexZero(t *testing.T) {
-	conn := okHTTP()
-	if _, err := withHTTP(conn).GetBlockByNumber(context.Background(), BlockQuery{Number: "0x0"}); err != nil {
+	conn := okHTTP(t)
+	if _, err := withHTTP(t, conn).GetBlockByNumber(context.Background(), BlockQuery{Number: "0x0"}); err != nil {
 		t.Fatal(err)
 	}
 	var params []jsonrpc.RawMessage
@@ -536,8 +536,8 @@ func TestClient_GetBlockByNumber_PreservesExplicitHexZero(t *testing.T) {
 }
 
 func TestClient_GetBlockByNumber_NumberOverridesBlockTag(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetBlockByNumber(context.Background(), BlockQuery{
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetBlockByNumber(context.Background(), BlockQuery{
 		OnBlockQuery: OnBlockQuery{BlockTag: BlockTagLatest},
 		Number:       "100",
 	})
@@ -551,8 +551,8 @@ func TestClient_GetBlockByNumber_NumberOverridesBlockTag(t *testing.T) {
 }
 
 func TestClient_GetBlockByNumber_BlockTagPropagated(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetBlockByNumber(context.Background(), BlockQuery{OnBlockQuery: OnBlockQuery{BlockTag: BlockTagFinalized}})
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetBlockByNumber(context.Background(), BlockQuery{OnBlockQuery: OnBlockQuery{BlockTag: BlockTagFinalized}})
 	var params []jsonrpc.RawMessage
 	jsonrpc.Unmarshal(parseReq(t, conn.lastPayload).Params, &params)
 	var tag string
@@ -563,8 +563,8 @@ func TestClient_GetBlockByNumber_BlockTagPropagated(t *testing.T) {
 }
 
 func TestClient_GetBlockByNumber_FullTransactions(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetBlockByNumber(context.Background(), BlockQuery{FullTransactions: true})
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetBlockByNumber(context.Background(), BlockQuery{FullTransactions: true})
 	var params []jsonrpc.RawMessage
 	jsonrpc.Unmarshal(parseReq(t, conn.lastPayload).Params, &params)
 	if len(params) < 2 {
@@ -582,8 +582,8 @@ func TestClient_GetBlockByNumber_FullTransactions(t *testing.T) {
 // ============================================================================
 
 func TestClient_GetBlockByHash_UsesHash(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetBlockByHash(context.Background(), BlockQuery{Hash: "0xBlockHash"})
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetBlockByHash(context.Background(), BlockQuery{Hash: "0xBlockHash"})
 	req := parseReq(t, conn.lastPayload)
 	if req.Method != "eth_getBlockByHash" {
 		t.Errorf("expected eth_getBlockByHash, got %s", req.Method)
@@ -598,8 +598,8 @@ func TestClient_GetBlockByHash_UsesHash(t *testing.T) {
 }
 
 func TestClient_GetBlockByHash_MissingHashReturnsLocalError(t *testing.T) {
-	conn := okHTTP()
-	_, err := withHTTP(conn).GetBlockByHash(context.Background(), BlockQuery{OnBlockQuery: OnBlockQuery{BlockTag: BlockTagSafe}})
+	conn := okHTTP(t)
+	_, err := withHTTP(t, conn).GetBlockByHash(context.Background(), BlockQuery{OnBlockQuery: OnBlockQuery{BlockTag: BlockTagSafe}})
 	if err == nil || err.Error() != "eth_getBlockByHash: block hash is required" {
 		t.Fatalf("expected clear missing block hash error, got %v", err)
 	}
@@ -609,8 +609,8 @@ func TestClient_GetBlockByHash_MissingHashReturnsLocalError(t *testing.T) {
 }
 
 func TestClient_GetBlockByHash_SerializesRequiredFalseBoolean(t *testing.T) {
-	conn := okHTTP()
-	if _, err := withHTTP(conn).GetBlockByHash(context.Background(), BlockQuery{Hash: "0xBlockHash"}); err != nil {
+	conn := okHTTP(t)
+	if _, err := withHTTP(t, conn).GetBlockByHash(context.Background(), BlockQuery{Hash: "0xBlockHash"}); err != nil {
 		t.Fatal(err)
 	}
 	var params []jsonrpc.RawMessage
@@ -625,8 +625,8 @@ func TestClient_GetBlockByHash_SerializesRequiredFalseBoolean(t *testing.T) {
 // ============================================================================
 
 func TestClient_GetLogs_Method(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetLogs(context.Background(), LogsQuery{
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetLogs(context.Background(), LogsQuery{
 		AddressedQuery: AddressedQuery{Address: "0xContract"},
 		FromBlock:      "0x0",
 		ToBlock:        "0x100",
@@ -639,8 +639,8 @@ func TestClient_GetLogs_Method(t *testing.T) {
 }
 
 func TestClient_GetLogs_OmitsUnsetOptionalFields(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetLogs(context.Background(), LogsQuery{})
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetLogs(context.Background(), LogsQuery{})
 	var params []jsonrpc.RawMessage
 	jsonrpc.Unmarshal(parseReq(t, conn.lastPayload).Params, &params)
 	var filterObj map[string]jsonrpc.RawMessage
@@ -651,13 +651,13 @@ func TestClient_GetLogs_OmitsUnsetOptionalFields(t *testing.T) {
 }
 
 func TestClient_GetLogs_PreservesExplicitHexZeroBlocksAndZeroAddress(t *testing.T) {
-	conn := okHTTP()
+	conn := okHTTP(t)
 	query := LogsQuery{
 		AddressedQuery: AddressedQuery{Address: zeroAddress},
 		FromBlock:      "0x0",
 		ToBlock:        "0x0",
 	}
-	if _, err := withHTTP(conn).GetLogs(context.Background(), query); err != nil {
+	if _, err := withHTTP(t, conn).GetLogs(context.Background(), query); err != nil {
 		t.Fatal(err)
 	}
 	var params []jsonrpc.RawMessage
@@ -672,8 +672,8 @@ func TestClient_GetLogs_PreservesExplicitHexZeroBlocksAndZeroAddress(t *testing.
 }
 
 func TestClient_GetLogs_AddressAndTopics(t *testing.T) {
-	conn := okHTTP()
-	withHTTP(conn).GetLogs(context.Background(), LogsQuery{
+	conn := okHTTP(t)
+	withHTTP(t, conn).GetLogs(context.Background(), LogsQuery{
 		AddressedQuery: AddressedQuery{Address: "0xContract"},
 		Topics:         []string{"0xTopic1", "0xTopic2"},
 	})
@@ -717,7 +717,7 @@ func assertHTTPFixture(t *testing.T, fixture methodFixture) {
 					t.Errorf("method = %s; want %s", request.Method, fixture.method)
 				}
 				if fail {
-					return rpcErrResp(request.ID, -32000, "test failure")
+					return rpcErrResp(t, request.ID, -32000, "test failure")
 				}
 				return []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"raw":true}}`, request.ID))
 			})

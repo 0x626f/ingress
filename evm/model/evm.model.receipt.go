@@ -1,8 +1,3 @@
-// Package model provides typed response structures for all EVM JSON-RPC calls
-// and helpers to decode the raw bytes returned by [rpc.CoreClient] methods.
-//
-// CoreClient strips quotes from JSON string results and preserves objects and
-// arrays as valid JSON, so structured Decode functions can unmarshal directly.
 package model
 
 // Receipt is the transaction receipt returned by eth_getTransactionReceipt.

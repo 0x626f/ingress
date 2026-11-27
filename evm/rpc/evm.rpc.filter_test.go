@@ -81,7 +81,7 @@ func TestUninstallFilterRemovesAffinity(t *testing.T) {
 }
 
 func TestRawClientSharesFilterRoutesAcrossHTTPAccessors(t *testing.T) {
-	client := fixtureHTTPClient(t, func(payload []byte) []byte { return rpcResp(parseReq(t, payload).ID, "0xf") })
+	client := fixtureHTTPClient(t, func(payload []byte) []byte { return rpcResp(t, parseReq(t, payload).ID, "0xf") })
 	raw, err := NewRawClient(&ClientConfig{Resources: []string{"http://unused.invalid"}})
 	if err != nil {
 		t.Fatal(err)

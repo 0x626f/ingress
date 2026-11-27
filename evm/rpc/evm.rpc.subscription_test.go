@@ -10,14 +10,14 @@ import (
 )
 
 func TestClient_HTTP_Subscribe_ReturnsError(t *testing.T) {
-	_, _, err := withHTTP(okHTTP()).Subscribe(context.Background(), SubscribeQuery{})
+	_, _, err := withHTTP(t, okHTTP(t)).Subscribe(context.Background(), SubscribeQuery{})
 	if err == nil {
 		t.Error("expected error: HTTP rpc does not support Subscribe")
 	}
 }
 
 func TestClient_HTTP_UnSubscribe_ReturnsError(t *testing.T) {
-	_, err := withHTTP(okHTTP()).UnSubscribe(context.Background(), UnSubscribeQuery{})
+	_, err := withHTTP(t, okHTTP(t)).UnSubscribe(context.Background(), UnSubscribeQuery{})
 	if err == nil {
 		t.Error("expected error: HTTP rpc does not support UnSubscribe")
 	}
@@ -25,7 +25,7 @@ func TestClient_HTTP_UnSubscribe_ReturnsError(t *testing.T) {
 
 func TestWSClient_Subscribe_NewHeads_SendsSingleParam(t *testing.T) {
 	conn := &mockWSConnection{kind: transport.WS, events: make(chan transport.Message, 8), result: "0xsub1"}
-	withWS(conn).Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads})
+	withWS(t, conn).Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads})
 
 	req := parseReq(t, conn.lastPayload)
 	if req.Method != "eth_subscribe" {
@@ -45,7 +45,7 @@ func TestWSClient_Subscribe_NewHeads_SendsSingleParam(t *testing.T) {
 
 func TestWSClient_Subscribe_Logs_IncludesFilterParams(t *testing.T) {
 	conn := &mockWSConnection{kind: transport.WS, events: make(chan transport.Message, 8), result: "0xsub2"}
-	withWS(conn).Subscribe(context.Background(), SubscribeQuery{
+	withWS(t, conn).Subscribe(context.Background(), SubscribeQuery{
 		On:      SubscriptionLogs,
 		Address: "0xContract",
 		Topics:  []string{"0xTopic"},
@@ -73,7 +73,7 @@ func TestWSClient_Subscribe_Logs_IncludesFilterParams(t *testing.T) {
 
 func TestWSClient_Subscribe_PreservesZeroAddressAndOmitsUnsetTopics(t *testing.T) {
 	conn := &mockWSConnection{kind: transport.WS, events: make(chan transport.Message, 8), result: "0xsub-zero"}
-	if _, _, err := withWS(conn).Subscribe(context.Background(), SubscribeQuery{On: SubscriptionLogs, Address: zeroAddress}); err != nil {
+	if _, _, err := withWS(t, conn).Subscribe(context.Background(), SubscribeQuery{On: SubscriptionLogs, Address: zeroAddress}); err != nil {
 		t.Fatal(err)
 	}
 
@@ -93,7 +93,7 @@ func TestWSClient_Subscribe_PreservesZeroAddressAndOmitsUnsetTopics(t *testing.T
 
 func TestWSClient_Subscribe_ReturnsSubscriptionIDAndListener(t *testing.T) {
 	conn := &mockWSConnection{kind: transport.WS, events: make(chan transport.Message, 8), result: "0xsub123"}
-	subId, listener, err := withWS(conn).Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads})
+	subId, listener, err := withWS(t, conn).Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -107,7 +107,7 @@ func TestWSClient_Subscribe_ReturnsSubscriptionIDAndListener(t *testing.T) {
 
 func TestWSClient_Subscribe_ListenerReceivesEvents(t *testing.T) {
 	conn := &mockWSConnection{kind: transport.WS, events: make(chan transport.Message, 8), result: "0xsub123"}
-	_, listener, err := withWS(conn).Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads})
+	_, listener, err := withWS(t, conn).Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -132,7 +132,7 @@ func TestWSClient_Subscribe_ListenerReceivesEvents(t *testing.T) {
 
 func TestWSClient_Subscribe_ListenerRegisteredInMap(t *testing.T) {
 	conn := &mockWSConnection{kind: transport.WS, events: make(chan transport.Message, 8), result: "0xsub999"}
-	client := withWS(conn)
+	client := withWS(t, conn)
 
 	if _, _, err := client.Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads}); err != nil {
 		t.Fatal(err)
@@ -149,7 +149,7 @@ func TestWSClient_Subscribe_ListenerRegisteredInMap(t *testing.T) {
 
 func TestWSClient_UnSubscribe_RemovesAndClosesListener(t *testing.T) {
 	conn := &mockWSConnection{kind: transport.WS, events: make(chan transport.Message, 8), result: "0xsub999"}
-	client := withWS(conn)
+	client := withWS(t, conn)
 
 	sub, listener, err := client.Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads})
 	if err != nil {
@@ -178,7 +178,7 @@ func TestWSClient_UnSubscribe_RemovesAndClosesListener(t *testing.T) {
 
 func TestWSClient_Resources_SubscriptionListener_ClosedWhenStreamDrops(t *testing.T) {
 	conn := &mockWSConnection{kind: transport.WS, events: make(chan transport.Message, 8), result: "0xsub123"}
-	_, listener, err := withWS(conn).Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads})
+	_, listener, err := withWS(t, conn).Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -197,15 +197,16 @@ func TestWSClient_Resources_SubscriptionListener_ClosedWhenStreamDrops(t *testin
 
 func TestWSClient_Resources_SubscriptionsMap_ClearedWhenStreamDrops(t *testing.T) {
 	conn := &mockWSConnection{kind: transport.WS, events: make(chan transport.Message, 8), result: "0xsub456"}
-	client := withWS(conn)
+	client := withWS(t, conn)
 
-	if _, _, err := client.Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads}); err != nil {
+	_, listener, err := client.Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads})
+	if err != nil {
 		t.Fatal(err)
 	}
 
 	stream := conn.Stream()
 	close(conn.events)
-	time.Sleep(50 * time.Millisecond) // let clearStream run
+	<-listener
 
 	client.mu.Lock()
 	inner := client.subscriptions[stream]
@@ -221,7 +222,7 @@ func TestWSClient_Resources_SubscriptionsMap_ClearedWhenStreamDrops(t *testing.T
 // listeners and subscriptions map entries.
 func TestWSClient_Resources_RejectSubscription_ClosesListener(t *testing.T) {
 	conn := &mockWSConnection{kind: transport.WS, events: make(chan transport.Message, 8), result: "0xsub789"}
-	client := withWS(conn)
+	client := withWS(t, conn)
 
 	subId, listener, err := client.Subscribe(context.Background(), SubscribeQuery{On: SubscriptionNewHeads})
 	if err != nil {
