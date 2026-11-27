@@ -76,7 +76,8 @@ func (connection *WsConnection) connect(ctx context.Context) error {
 	connection.connected = true
 
 	go connection.listen(conn)
-	go connection.keepAlive(conn)
+	// Capture this connection generation's activity channel before reconnect can replace it.
+	go connection.keepAlive(conn, connection.activity)
 
 	return nil
 }
@@ -110,13 +111,13 @@ func (connection *WsConnection) listen(wsConn net.Conn) {
 	}
 }
 
-func (connection *WsConnection) keepAlive(wsConn net.Conn) {
+func (connection *WsConnection) keepAlive(wsConn net.Conn, activity <-chan struct{}) {
 	timer := time.NewTimer(connection.keepAlivePeriod)
 	defer timer.Stop()
 
 	for {
 		select {
-		case _, ok := <-connection.activity:
+		case _, ok := <-activity:
 			if !ok {
 				return
 			}
