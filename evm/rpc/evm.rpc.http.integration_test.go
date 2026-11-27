@@ -161,6 +161,9 @@ func enabledChains() []*chainConfig {
 
 func httpChainClient(t *testing.T, chain *chainConfig) *ThinClient {
 	t.Helper()
+	if os.Getenv("INGRESS_EVM_INTEGRATION") != "1" {
+		t.Skip("set INGRESS_EVM_INTEGRATION=1 to run live EVM tests")
+	}
 	url := chain.httpURL()
 	if url == "" {
 		t.Skipf("no HTTP URL for %s (set %s_HTTP_URL)", chain.Name, chain.EnvPrefix)
@@ -177,6 +180,9 @@ func httpChainClient(t *testing.T, chain *chainConfig) *ThinClient {
 
 func wsChainClient(t *testing.T, chain *chainConfig) *ThinClient {
 	t.Helper()
+	if os.Getenv("INGRESS_EVM_INTEGRATION") != "1" {
+		t.Skip("set INGRESS_EVM_INTEGRATION=1 to run live EVM tests")
+	}
 	url := chain.wsURL()
 	if url == "" {
 		t.Skipf("no WS URL for %s (set %s_WS_URL)", chain.Name, chain.EnvPrefix)

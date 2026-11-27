@@ -1,0 +1,64 @@
+package rpc
+
+import (
+	"context"
+
+	"github.com/0x626f/ingress/transport"
+)
+
+// CoreClient is the top-level interface for interacting with an EVM-compatible
+// JSON-RPC node. All methods return raw result bytes with the outer JSON
+// delimiter stripped (see APISpec.ParseResponse). Callers are responsible for
+// further deserialization.
+type CoreClient interface {
+	// ChainId returns the chain ID as a hex string (e.g. 0x1 for Ethereum mainnet).
+	ChainId(context.Context) ([]byte, error)
+	// BlockNumber returns the current head block number as a hex string.
+	BlockNumber(context.Context) ([]byte, error)
+	// GetBalance returns the native balance of the given address.
+	GetBalance(context.Context, BalanceQuery) ([]byte, error)
+	// GetCode returns the bytecode deployed at the given address.
+	GetCode(context.Context, CodeQuery) ([]byte, error)
+	// GetStorageAt returns the value stored at a specific storage slot.
+	GetStorageAt(context.Context, GetStorageQuery) ([]byte, error)
+	// Call executes a read-only contract call without creating a transaction.
+	Call(context.Context, CallQuery) ([]byte, error)
+	// EstimateGas estimates the gas required for the described transaction.
+	EstimateGas(context.Context, EstimateGasQuery) ([]byte, error)
+	// SendRawTransaction broadcasts a signed, RLP-encoded transaction.
+	SendRawTransaction(context.Context, TransactionQuery) ([]byte, error)
+	// GetTransactionByHash returns the transaction object for the given hash.
+	GetTransactionByHash(context.Context, TransactionQuery) ([]byte, error)
+	// GetTransactionReceipt returns the receipt for the given transaction hash.
+	GetTransactionReceipt(context.Context, TransactionQuery) ([]byte, error)
+	// GetTransactionCount returns the nonce (transaction count) for an address.
+	GetTransactionCount(context.Context, AddressedQuery) ([]byte, error)
+	// GetBlockByNumber returns a block selected by tag or number.
+	GetBlockByNumber(context.Context, BlockQuery) ([]byte, error)
+	// GetBlockByHash returns a block selected by hash.
+	GetBlockByHash(context.Context, BlockQuery) ([]byte, error)
+	// GetLogs returns logs matching the given filter.
+	GetLogs(context.Context, LogsQuery) ([]byte, error)
+	// Subscribe creates an eth_subscribe subscription (WebSocket only).
+	// It returns the subscription ID and a channel on which push events are delivered.
+	Subscribe(context.Context, SubscribeQuery) (transport.Subscription, transport.RStream, error)
+	// UnSubscribe cancels an active eth_subscribe subscription (WebSocket only).
+	UnSubscribe(context.Context, UnSubscribeQuery) ([]byte, error)
+}
+
+// Block tag constants for use in query BlockTag fields.
+const (
+	BlockTagLatest    = "latest"
+	BlockTagEarliest  = "earliest"
+	BlockTagPending   = "pending"
+	BlockTagSafe      = "safe"
+	BlockTagFinalized = "finalized"
+)
+
+// Subscription event type constants for use in SubscribeQuery.On.
+const (
+	SubscriptionNewHeads               = "newHeads"
+	SubscriptionLogs                   = "logs"
+	SubscriptionNewPendingTransactions = "newPendingTransactions"
+	SubscriptionSyncing                = "syncing"
+)

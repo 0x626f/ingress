@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/0x626f/ingress/jsonrpc"
-	"github.com/holiman/uint256"
 )
 
 // RawNumber is any Go numeric type that can be decoded from a raw JSON number
@@ -15,44 +14,6 @@ type RawNumber interface {
 	~int | ~int8 | ~int16 | ~int32 | ~int64 |
 		~uint | ~uint8 | ~uint16 | ~uint32 | ~uint64 |
 		~float32 | ~float64
-}
-
-func getOrDefault(def, value string) string {
-	if value != "" {
-		return value
-	}
-	return def
-}
-
-func getFirstOrDefault(def string, values ...string) string {
-	if len(values) > 0 {
-		return values[0]
-	}
-	return def
-}
-
-func toHex(n uint64) string {
-	return "0x" + strconv.FormatUint(n, 16)
-}
-
-func fromHex(s string) (uint64, error) {
-	s = strings.TrimPrefix(s, "0x")
-	return strconv.ParseUint(s, 16, 64)
-}
-
-func stringToHex(s string) string {
-	var n uint256.Int
-	if err := n.SetFromDecimal(s); err != nil {
-		return ""
-	}
-	return n.Hex()
-}
-
-func stringToHexOrDefault(s string) string {
-	if strings.HasPrefix(s, "0x") {
-		return s
-	}
-	return stringToHex(s)
 }
 
 // ParseRawValue unmarshals raw JSON bytes into a concrete value. It is useful
@@ -117,24 +78,6 @@ func ParseRawString(data []byte) (string, error) {
 // ParseRawBool parses raw JSON boolean bytes.
 func ParseRawBool(data []byte) (bool, error) {
 	return ParseRawValue[bool](data)
-}
-
-// ToHexQuantity converts a uint64 to an EVM 0x-prefixed hex quantity.
-func ToHexQuantity(value uint64) string {
-	return toHex(value)
-}
-
-// DecimalStringToHexQuantity converts a decimal string to an EVM 0x-prefixed
-// hex quantity. It returns an empty string when the decimal input is invalid
-// or exceeds the EVM uint256 range.
-func DecimalStringToHexQuantity(value string) string {
-	return stringToHex(value)
-}
-
-// DecimalStringToHexQuantityOrDefault returns value unchanged when it already
-// has a 0x prefix, otherwise it converts the decimal string to a hex quantity.
-func DecimalStringToHexQuantityOrDefault(value string) string {
-	return stringToHexOrDefault(value)
 }
 
 func parseHexNumber[T RawNumber](raw string) (T, error) {

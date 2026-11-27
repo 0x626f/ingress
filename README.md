@@ -33,13 +33,24 @@ github.com/0x626f/ingress
 │   ├── connection.go          # Legacy EVM transport API kept for compatibility
 │   ├── sequence_generator.go  # Legacy EVM request ID sequencer
 │   ├── model/
-│   │   └── core.go            # EVM response structs and small decode helpers
+│   │   ├── evm.model.types.go           # Shared EVM scalar types and decoding
+│   │   ├── evm.model.block.go           # Block response and transaction decoding
+│   │   ├── evm.model.transaction.go     # Transaction and access list entries
+│   │   ├── evm.model.receipt.go         # Transaction receipts and decoding
+│   │   └── evm.model.log.go             # Event logs and decoding
 │   └── rpc/
-│       ├── core.go            # EVM CoreClient interface and query DTOs
-│       ├── raw.go             # RawClient and ClientConfig
-│       ├── spec.go            # EVM JSON-RPC request/response spec helpers
-│       ├── thin.go            # ThinClient implementation
-│       └── utils.go           # Raw parsing and EVM hex quantity helpers
+│       ├── evm.rpc.types.go             # CoreClient, block tags and subscription types
+│       ├── evm.rpc.query.go             # Typed query DTOs and positional parameters
+│       ├── evm.rpc.config.go            # ClientConfig and defaults
+│       ├── evm.rpc.raw.go               # RawClient and HTTP/WS pools
+│       ├── evm.rpc.spec.go              # JSON-RPC builders and response framing
+│       ├── evm.rpc.thin.go              # Shared ThinClient transport and stream handling
+│       ├── evm.rpc.http.go              # Typed request/response methods
+│       ├── evm.rpc.subscription.go      # WebSocket subscriptions and listeners
+│       ├── evm.rpc.proxy.go             # In-flight coalescing and proxy hooks
+│       ├── evm.rpc.validation.go        # Required fields and query validation
+│       ├── evm.rpc.quantity.go          # Hex quantity conversion
+│       └── evm.rpc.parse.go             # Raw response parsing
 ├── solana/
 │   ├── model/
 │   │   └── core.go            # Solana response DTOs only

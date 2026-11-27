@@ -21,23 +21,6 @@ const (
 	unsubscribe           = "eth_unsubscribe"
 )
 
-// Block tag constants for use in query BlockTag fields.
-const (
-	BlockTagLatest    = "latest"
-	BlockTagEarliest  = "earliest"
-	BlockTagPending   = "pending"
-	BlockTagSafe      = "safe"
-	BlockTagFinalized = "finalized"
-)
-
-// Subscription event type constants for use in SubscribeQuery.On.
-const (
-	SubscriptionNewHeads               = "newHeads"
-	SubscriptionLogs                   = "logs"
-	SubscriptionNewPendingTransactions = "newPendingTransactions"
-	SubscriptionSyncing                = "syncing"
-)
-
 // APISpec builds and parses JSON-RPC 2.0 messages for the Ethereum API.
 type APISpec struct {
 }
