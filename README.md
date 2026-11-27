@@ -51,6 +51,7 @@ github.com/0x626f/ingress
 │       ├── evm.rpc.thin.go              # Shared ThinClient transport and stream handling
 │       ├── evm.rpc.http.go              # Typed request/response methods
 │       ├── evm.rpc.subscription.go      # WebSocket subscriptions and listeners
+│       ├── evm.rpc.filter.go           # Stateful filter methods and resource affinity
 │       ├── evm.rpc.proxy.go             # In-flight coalescing and proxy hooks
 │       ├── evm.rpc.validation.go        # Required fields and query validation
 │       ├── evm.rpc.quantity.go          # Hex quantity conversion
@@ -312,6 +313,12 @@ Solana also provides `NewRawClientWithContext(ctx, config)` so subscriptions can
 | `NetListening()` | `net_listening` |
 | `NetPeerCount()` | `net_peerCount` |
 | `Sha3(Sha3Query)` | `web3_sha3` |
+| `NewFilter(LogsQuery)` | `eth_newFilter` |
+| `NewBlockFilter()` | `eth_newBlockFilter` |
+| `NewPendingTransactionFilter()` | `eth_newPendingTransactionFilter` |
+| `GetFilterChanges(FilterQuery)` | `eth_getFilterChanges` |
+| `GetFilterLogs(FilterQuery)` | `eth_getFilterLogs` |
+| `UninstallFilter(FilterQuery)` | `eth_uninstallFilter` |
 | `Subscribe(SubscribeQuery)` | `eth_subscribe` |
 | `UnSubscribe(UnSubscribeQuery)` | `eth_unsubscribe` |
 
@@ -321,6 +328,10 @@ quantities are normalized to hex. Logs support block hashes, multiple addresses,
 and positional wildcard/OR topics. Conflicting selectors and overrides fail before
 I/O. `newPendingTransactions` accepts `FullTransactions`, a widely supported node
 extension; `syncing` subscriptions use no extra parameters.
+
+Filters retain their creating connection across pool failover and across `HTTP()`
+accessors on the same raw client. Unknown IDs use the default connection. Uninstall
+and node “filter not found” errors remove affinity; node errors remain unchanged.
 
 Most EVM methods return `([]byte, error)`. Subscription calls use `evm.Subscription` IDs and raw message channels.
 
@@ -511,3 +522,9 @@ fakes and adapters (including Operator’s `pkg/surfer` fakes) with these method
 - `NetListening`
 - `NetPeerCount`
 - `Sha3`
+- `NewFilter`
+- `NewBlockFilter`
+- `NewPendingTransactionFilter`
+- `GetFilterChanges`
+- `GetFilterLogs`
+- `UninstallFilter`

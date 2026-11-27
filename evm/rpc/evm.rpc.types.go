@@ -80,6 +80,18 @@ type CoreClient interface {
 	NetPeerCount(context.Context) ([]byte, error)
 	// Sha3 calls web3_sha3.
 	Sha3(context.Context, Sha3Query) ([]byte, error)
+	// NewFilter calls eth_newFilter.
+	NewFilter(context.Context, LogsQuery) ([]byte, error)
+	// NewBlockFilter calls eth_newBlockFilter.
+	NewBlockFilter(context.Context) ([]byte, error)
+	// NewPendingTransactionFilter calls eth_newPendingTransactionFilter.
+	NewPendingTransactionFilter(context.Context) ([]byte, error)
+	// GetFilterChanges calls eth_getFilterChanges.
+	GetFilterChanges(context.Context, FilterQuery) ([]byte, error)
+	// GetFilterLogs calls eth_getFilterLogs.
+	GetFilterLogs(context.Context, FilterQuery) ([]byte, error)
+	// UninstallFilter calls eth_uninstallFilter.
+	UninstallFilter(context.Context, FilterQuery) ([]byte, error)
 	// Subscribe creates an eth_subscribe subscription (WebSocket only).
 	// It returns the subscription ID and a channel on which push events are delivered.
 	Subscribe(context.Context, SubscribeQuery) (transport.Subscription, transport.RStream, error)

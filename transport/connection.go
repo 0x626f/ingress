@@ -88,8 +88,21 @@ func (manager *ConnectionManager) AddConnection(conn Connection) *ConnectionMana
 // It returns the raw response bytes (HTTP only), the connection's event stream
 // (WebSocket only), the configured timeout, and any transport error.
 func (manager *ConnectionManager) Send(ctx context.Context, data []byte) (result []byte, stream RStream, timeout time.Duration, err error) {
+	result, stream, timeout, _, err = manager.SendWithConnection(ctx, data, nil)
+	return
+}
+
+// SendWithConnection sends on connection without failover when it is non-nil.
+// With a nil connection it uses normal pool routing. The selected connection is
+// returned so callers can retain affinity for stateful node resources.
+func (manager *ConnectionManager) SendWithConnection(ctx context.Context, data []byte, connection Connection) (result []byte, stream RStream, timeout time.Duration, selected Connection, err error) {
 	if ctx == nil {
 		ctx = context.Background()
+	}
+
+	if connection != nil {
+		result, err = connection.Send(ctx, data)
+		return result, connection.Stream(), connection.Timeout(), connection, err
 	}
 
 	manager.mu.Lock()
@@ -105,7 +118,8 @@ func (manager *ConnectionManager) Send(ctx context.Context, data []byte) (result
 
 		result, err = manager.connections[index].Send(ctx, data)
 		if err == nil {
-			stream = manager.connections[index].Stream()
+			selected = manager.connections[index]
+			stream = selected.Stream()
 			timeout = manager.connections[index].Timeout()
 			return
 		}

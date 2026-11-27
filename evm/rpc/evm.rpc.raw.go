@@ -14,7 +14,9 @@ type RawClient struct {
 	http *transport.ConnectionManager
 	ws   *transport.ConnectionManager
 
-	sequencer *transport.SequenceGenerator
+	sequencer   *transport.SequenceGenerator
+	httpFilters *filterRoutes
+	wsFilters   *filterRoutes
 }
 
 // NewRawClient constructs a RawClient from the provided config, dialling and
@@ -23,8 +25,10 @@ type RawClient struct {
 // and ErrorOnInvalidResource is set.
 func NewRawClient(config *ClientConfig) (*RawClient, error) {
 	client := &RawClient{
-		config:    config,
-		sequencer: new(transport.SequenceGenerator),
+		config:      config,
+		sequencer:   new(transport.SequenceGenerator),
+		httpFilters: &filterRoutes{connections: make(map[string]transport.Connection)},
+		wsFilters:   &filterRoutes{connections: make(map[string]transport.Connection)},
 	}
 
 	if len(client.config.Resources) == 0 {
@@ -90,7 +94,9 @@ func (client *RawClient) HTTP() *ThinClient {
 	if !client.HasResourceByProtocol(transport.HTTP) {
 		return nil
 	}
-	return newThinClient(transport.HTTP, client.http, client.sequencer, 0)
+	http := newThinClient(transport.HTTP, client.http, client.sequencer, 0)
+	http.filters = client.httpFilters
+	return http
 }
 
 // WS returns a ThinClient backed by the WebSocket connection pool.
@@ -98,7 +104,9 @@ func (client *RawClient) WS() *ThinClient {
 	if !client.HasResourceByProtocol(transport.WS) {
 		return nil
 	}
-	return newThinClient(transport.WS, client.ws, client.sequencer, client.config.SubscriptionStreamSize)
+	ws := newThinClient(transport.WS, client.ws, client.sequencer, client.config.SubscriptionStreamSize)
+	ws.filters = client.wsFilters
+	return ws
 }
 
 // HasResourceByProtocol reports whether the RawClient has resources for kind.

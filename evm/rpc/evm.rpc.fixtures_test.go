@@ -2,12 +2,14 @@ package rpc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -205,4 +207,46 @@ func fixtureHTTPClient(t *testing.T, respond func([]byte) []byte) *ThinClient {
 		t.Fatal(err)
 	}
 	return raw.HTTP()
+}
+
+// switchableConnection lets affinity tests move the pool's default without losing the node.
+type switchableConnection struct {
+	transport.Connection
+	fail atomic.Bool
+}
+
+func (connection *switchableConnection) Send(ctx context.Context, payload []byte) ([]byte, error) {
+	if connection.fail.Load() {
+		return nil, errors.New("fixture: disconnected")
+	}
+	return connection.Connection.Send(ctx, payload)
+}
+
+func filterNode(t *testing.T, label string) (transport.Connection, *atomic.Bool, *atomic.Int32) {
+	t.Helper()
+	missing := new(atomic.Bool)
+	requests := new(atomic.Int32)
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		requests.Add(1)
+		var frame rpcRequest
+		if err := json.NewDecoder(request.Body).Decode(&frame); err != nil {
+			t.Errorf("decode request: %v", err)
+			return
+		}
+		if frame.Method == newFilter || frame.Method == newBlockFilter || frame.Method == newPendingTransactionFilter {
+			_, _ = writer.Write(rpcResp(frame.ID, "0xfilter"))
+			return
+		}
+		if missing.Load() {
+			_, _ = writer.Write(rpcErrResp(frame.ID, -32000, "filter not found"))
+			return
+		}
+		_, _ = writer.Write(rpcResp(frame.ID, label))
+	}))
+	t.Cleanup(server.Close)
+	connection, err := transport.NewRPCConnection(transport.ConnectionParams{Resource: server.URL})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return connection, missing, requests
 }

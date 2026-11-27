@@ -235,3 +235,18 @@ func TestPriorityTwoRejectsInvalidInputsBeforeIO(t *testing.T) {
 		})
 	}
 }
+
+func TestFilterMethodsRejectMissingIDsBeforeIO(t *testing.T) {
+	for _, name := range []string{"GetFilterChanges", "GetFilterLogs", "UninstallFilter"} {
+		mock := okHTTP()
+		_, err := invokeMethodFixture(t, withHTTP(mock), methodFixture{name: name, query: FilterQuery{}})
+		if !errors.Is(err, ErrInvalidQuery) || mock.callCount != 0 {
+			t.Fatalf("%s error=%v, calls=%d", name, err, mock.callCount)
+		}
+	}
+	mock := okHTTP()
+	_, err := withHTTP(mock).NewFilter(context.Background(), LogsQuery{BlockHash: "0xb", ToBlock: "latest"})
+	if !errors.Is(err, ErrInvalidQuery) || mock.callCount != 0 {
+		t.Fatalf("new filter error=%v, calls=%d", err, mock.callCount)
+	}
+}

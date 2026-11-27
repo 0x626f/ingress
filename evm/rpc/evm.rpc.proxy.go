@@ -314,6 +314,36 @@ func (client *ProxyClient) Sha3(ctx context.Context, query Sha3Query) ([]byte, e
 	return client.bytes(ctx, "Sha3", query, func(ctx context.Context) ([]byte, error) { return client.client.Sha3(ctx, query) })
 }
 
+// NewFilter calls eth_newFilter.
+func (client *ProxyClient) NewFilter(ctx context.Context, query LogsQuery) ([]byte, error) {
+	return client.bytes(ctx, "NewFilter", query, func(ctx context.Context) ([]byte, error) { return client.client.NewFilter(ctx, query) })
+}
+
+// NewBlockFilter calls eth_newBlockFilter.
+func (client *ProxyClient) NewBlockFilter(ctx context.Context) ([]byte, error) {
+	return client.bytes(ctx, "NewBlockFilter", nil, func(ctx context.Context) ([]byte, error) { return client.client.NewBlockFilter(ctx) })
+}
+
+// NewPendingTransactionFilter calls eth_newPendingTransactionFilter.
+func (client *ProxyClient) NewPendingTransactionFilter(ctx context.Context) ([]byte, error) {
+	return client.bytes(ctx, "NewPendingTransactionFilter", nil, func(ctx context.Context) ([]byte, error) { return client.client.NewPendingTransactionFilter(ctx) })
+}
+
+// GetFilterChanges calls eth_getFilterChanges.
+func (client *ProxyClient) GetFilterChanges(ctx context.Context, query FilterQuery) ([]byte, error) {
+	return client.bytes(ctx, "GetFilterChanges", query, func(ctx context.Context) ([]byte, error) { return client.client.GetFilterChanges(ctx, query) })
+}
+
+// GetFilterLogs calls eth_getFilterLogs.
+func (client *ProxyClient) GetFilterLogs(ctx context.Context, query FilterQuery) ([]byte, error) {
+	return client.bytes(ctx, "GetFilterLogs", query, func(ctx context.Context) ([]byte, error) { return client.client.GetFilterLogs(ctx, query) })
+}
+
+// UninstallFilter calls eth_uninstallFilter.
+func (client *ProxyClient) UninstallFilter(ctx context.Context, query FilterQuery) ([]byte, error) {
+	return client.bytes(ctx, "UninstallFilter", query, func(ctx context.Context) ([]byte, error) { return client.client.UninstallFilter(ctx, query) })
+}
+
 func (client *ProxyClient) Subscribe(ctx context.Context, query SubscribeQuery) (transport.Subscription, transport.RStream, error) {
 	result, err := client.call(ctx, "Subscribe", query, func(ctx context.Context) (any, error) {
 		subscription, stream, err := client.client.Subscribe(ctx, query)

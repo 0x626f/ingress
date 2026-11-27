@@ -267,3 +267,9 @@ type Sha3Query struct {
 	IdentifiedQuery
 	Data string
 }
+
+// FilterQuery is the input for eth_getFilterChanges, eth_getFilterLogs and eth_uninstallFilter.
+type FilterQuery struct {
+	IdentifiedQuery
+	FilterID string
+}

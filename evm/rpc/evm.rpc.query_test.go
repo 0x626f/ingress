@@ -143,3 +143,21 @@ func TestProofAccessListAndSimulationEncodeBlockHashes(t *testing.T) {
 		t.Run(fixture.name, func(t *testing.T) { assertQueryGolden(t, fixture) })
 	}
 }
+
+func NewFilterFixtures(t *testing.T) []methodFixture {
+	t.Helper()
+	return []methodFixture{
+		{"NewFilter", newFilter, LogsQuery{Addresses: []string{"0xa", "0xb"}, TopicFilter: [][]string{nil, {"0xt"}}}, `[{"address":["0xa","0xb"],"topics":[null,"0xt"]}]`},
+		{"NewBlockFilter", newBlockFilter, nil, `[]`},
+		{"NewPendingTransactionFilter", newPendingTransactionFilter, nil, `[]`},
+		{"GetFilterChanges", getFilterChanges, FilterQuery{FilterID: "0x1"}, `["0x1"]`},
+		{"GetFilterLogs", getFilterLogs, FilterQuery{FilterID: "0x1"}, `["0x1"]`},
+		{"UninstallFilter", uninstallFilter, FilterQuery{FilterID: "0x1"}, `["0x1"]`},
+	}
+}
+
+func TestNewFilterQueriesEncodeRequests(t *testing.T) {
+	for _, fixture := range NewFilterFixtures(t) {
+		t.Run(fixture.name, func(t *testing.T) { assertQueryGolden(t, fixture) })
+	}
+}

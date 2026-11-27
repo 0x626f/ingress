@@ -16,6 +16,7 @@ type ThinClient struct {
 	kind      transport.Protocol
 	manager   *transport.ConnectionManager
 	sequencer *transport.SequenceGenerator
+	filters   *filterRoutes
 
 	mu      sync.Mutex
 	streams map[transport.RStream]map[uint]struct{} // manager stream to request id map
@@ -35,6 +36,7 @@ func newThinClient(kind transport.Protocol, manager *transport.ConnectionManager
 		kind:      kind,
 		manager:   manager,
 		sequencer: sequencer,
+		filters:   &filterRoutes{connections: make(map[string]transport.Connection)},
 	}
 
 	if kind == transport.WS {
@@ -227,39 +229,44 @@ func (client *ThinClient) respond(source transport.RStream, message transport.Me
 	}
 }
 
-func (client *ThinClient) handle(ctx context.Context, call func(*QueryParams) ([]byte, error), params *QueryParams) (result []byte, stream transport.RStream, err error) {
+func (client *ThinClient) handle(ctx context.Context, call func(*QueryParams) ([]byte, error), params *QueryParams) ([]byte, transport.RStream, error) {
+	result, stream, _, err := client.handleOn(ctx, call, params, nil)
+	return result, stream, err
+}
+
+func (client *ThinClient) handleOn(ctx context.Context, call func(*QueryParams) ([]byte, error), params *QueryParams, connection transport.Connection) (result []byte, stream transport.RStream, selected transport.Connection, err error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}
 
 	if client.manager == nil {
-		return nil, nil, fmt.Errorf("no %s connection manager configured", client.kind)
+		return nil, nil, selected, fmt.Errorf("no %s connection manager configured", client.kind)
 	}
 
 	client.preProcess(params)
 
 	payload, err := call(params)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, selected, err
 	}
 
 	var timeout time.Duration
 
-	if result, stream, timeout, err = client.manager.Send(ctx, payload); err != nil {
+	if result, stream, timeout, selected, err = client.manager.SendWithConnection(ctx, payload, connection); err != nil {
 		_ = client.postProcess(ctx, stream, timeout, params, nil, true)
-		return nil, nil, err
+		return nil, nil, selected, err
 	}
 
 	result = client.postProcess(ctx, stream, timeout, params, result, false)
 	if err := ctx.Err(); err != nil {
-		return nil, stream, err
+		return nil, stream, selected, err
 	}
 
 	result, err = APISpec{}.ParseResponse(result)
 	if err != nil {
-		return nil, nil, err
+		return nil, nil, selected, err
 	}
-	return result, stream, err
+	return result, stream, selected, err
 }
 
 func omitStream(result []byte, stream transport.RStream, err error) ([]byte, error) {

@@ -39,6 +39,12 @@ const (
 	netListening                        = "net_listening"
 	netPeerCount                        = "net_peerCount"
 	sha3                                = "web3_sha3"
+	newFilter                           = "eth_newFilter"
+	newBlockFilter                      = "eth_newBlockFilter"
+	newPendingTransactionFilter         = "eth_newPendingTransactionFilter"
+	getFilterChanges                    = "eth_getFilterChanges"
+	getFilterLogs                       = "eth_getFilterLogs"
+	uninstallFilter                     = "eth_uninstallFilter"
 )
 
 // APISpec builds and parses JSON-RPC 2.0 messages for the Ethereum API.
@@ -119,6 +125,12 @@ func (spec APISpec) SupportedMethod() []string {
 		netListening,
 		netPeerCount,
 		sha3,
+		newFilter,
+		newBlockFilter,
+		newPendingTransactionFilter,
+		getFilterChanges,
+		getFilterLogs,
+		uninstallFilter,
 	}
 }
 
@@ -300,6 +312,36 @@ func (spec APISpec) NetPeerCount(params *QueryParams) ([]byte, error) {
 // Sha3 builds a web3_sha3 request.
 func (spec APISpec) Sha3(params *QueryParams) ([]byte, error) {
 	return spec.buildMethodCall(sha3, params)
+}
+
+// NewFilter builds a eth_newFilter request.
+func (spec APISpec) NewFilter(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(newFilter, params)
+}
+
+// NewBlockFilter builds a eth_newBlockFilter request.
+func (spec APISpec) NewBlockFilter(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(newBlockFilter, params)
+}
+
+// NewPendingTransactionFilter builds a eth_newPendingTransactionFilter request.
+func (spec APISpec) NewPendingTransactionFilter(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(newPendingTransactionFilter, params)
+}
+
+// GetFilterChanges builds a eth_getFilterChanges request.
+func (spec APISpec) GetFilterChanges(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(getFilterChanges, params)
+}
+
+// GetFilterLogs builds a eth_getFilterLogs request.
+func (spec APISpec) GetFilterLogs(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(getFilterLogs, params)
+}
+
+// UninstallFilter builds a eth_uninstallFilter request.
+func (spec APISpec) UninstallFilter(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(uninstallFilter, params)
 }
 
 func (spec APISpec) buildMethodCall(method string, params *QueryParams) ([]byte, error) {
