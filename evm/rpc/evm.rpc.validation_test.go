@@ -2,6 +2,8 @@ package rpc
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 )
 
@@ -137,5 +139,44 @@ func TestWSClient_SubscribeAndUnsubscribe_RejectMissingRequiredFields(t *testing
 	}
 	if conn.callCount != 0 {
 		t.Fatalf("invalid subscription requests must not reach transport, got %d calls", conn.callCount)
+	}
+}
+
+func TestExtendedQueriesRejectConflictingInputsBeforeIO(t *testing.T) {
+	tests := []methodFixture{
+		{name: "Call", query: CallQuery{Input: "0xa", Data: "0xb"}},
+		{name: "EstimateGas", query: EstimateGasQuery{Input: "0xa", Data: "0xb"}},
+		{name: "Call", query: CallQuery{StateOverride: map[string]AccountOverride{"0xa": {State: map[string]string{}, StateDiff: map[string]string{}}}}},
+		{name: "EstimateGas", query: EstimateGasQuery{StateOverride: map[string]AccountOverride{"0xa": {Nonce: "bad"}}}},
+		{name: "Call", query: CallQuery{StateOverride: map[string]AccountOverride{"0xa": {Balance: "-1"}}}},
+		{name: "Call", query: CallQuery{BlockOverrides: &BlockOverrides{Time: "0x"}}},
+		{name: "Call", query: CallQuery{OnBlockQuery: OnBlockQuery{BlockTag: "latest", BlockHash: "0xb"}}},
+		{name: "Call", query: CallQuery{OnBlockQuery: OnBlockQuery{RequireCanonical: true}}},
+		{name: "Call", query: CallQuery{Gas: "0xzz"}},
+		{name: "GetLogs", query: LogsQuery{BlockHash: "0xb", FromBlock: "latest"}},
+		{name: "GetLogs", query: LogsQuery{Topics: []string{"0xa"}, TopicFilter: [][]string{{"0xb"}}}},
+		{name: "Subscribe", query: SubscribeQuery{On: SubscriptionLogs, Topics: []string{"0xa"}, TopicFilter: [][]string{{"0xb"}}}},
+		{name: "Subscribe", query: SubscribeQuery{On: SubscriptionLogs, FullTransactions: true}},
+		{name: "Subscribe", query: SubscribeQuery{On: SubscriptionSyncing, Address: "0xa"}},
+		{name: "Subscribe", query: SubscribeQuery{On: SubscriptionNewPendingTransactions, Address: "0xa"}},
+		{name: "Subscribe", query: SubscribeQuery{On: "unknown"}},
+	}
+	for index, fixture := range tests {
+		t.Run(fmt.Sprintf("%s/%d", fixture.name, index), func(t *testing.T) {
+			mock := okHTTP()
+			var client CoreClient = withHTTP(mock)
+			ws := okWS()
+			defer close(ws.events)
+			if fixture.name == "Subscribe" {
+				client = withWS(ws)
+			}
+			_, err := invokeMethodFixture(t, client, fixture)
+			if !errors.Is(err, ErrInvalidQuery) {
+				t.Fatalf("error = %v; want ErrInvalidQuery", err)
+			}
+			if mock.callCount != 0 || ws.callCount != 0 {
+				t.Fatal("invalid query performed I/O")
+			}
+		})
 	}
 }

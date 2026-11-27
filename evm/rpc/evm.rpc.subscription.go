@@ -18,40 +18,11 @@ func (client *ThinClient) Subscribe(ctx context.Context, query SubscribeQuery) (
 		return "", nil, err
 	}
 
-	var meta map[string]any
-	if query.Address != "" || len(query.Topics) > 0 {
-		meta = make(map[string]any)
-		if query.Address != "" {
-			meta["address"] = query.Address
-		}
-
-		if len(query.Topics) > 0 {
-			meta["topics"] = query.Topics
-		}
+	params, err := subscriptionParams(query)
+	if err != nil {
+		return "", nil, err
 	}
-
-	var subscription []byte
-	var stream transport.RStream
-	var err error
-
-	if len(meta) > 0 {
-		subscription, stream, err = client.handle(ctx,
-			APISpec{}.Subscribe,
-			QueryWithId(
-				query.Id,
-				query.On,
-				meta,
-			),
-		)
-	} else {
-		subscription, stream, err = client.handle(ctx,
-			APISpec{}.Subscribe,
-			QueryWithId(
-				query.Id,
-				query.On,
-			),
-		)
-	}
+	subscription, stream, err := client.handle(ctx, APISpec{}.Subscribe, QueryWithId(query.Id, params...))
 
 	if err != nil || subscription == nil {
 		return "", nil, err
@@ -91,4 +62,38 @@ func (client *ThinClient) UnSubscribe(ctx context.Context, query UnSubscribeQuer
 		client.removeSubscription(query.Subscription)
 	}
 	return result, err
+}
+
+func subscriptionParams(query SubscribeQuery) ([]any, error) {
+	if err := requireQueryField(subscribe, "subscription type", query.On); err != nil {
+		return nil, err
+	}
+	params := []any{query.On}
+	fields, err := validateLogsQuery(LogsQuery{AddressedQuery: AddressedQuery{Address: query.Address}, Addresses: query.Addresses, Topics: query.Topics, TopicFilter: query.TopicFilter})
+	if err != nil {
+		return nil, err
+	}
+	switch query.On {
+	case SubscriptionLogs:
+		if query.FullTransactions {
+			return nil, fmt.Errorf("%s: fullTransactions requires newPendingTransactions: %w", subscribe, ErrInvalidQuery)
+		}
+		if len(fields) > 0 {
+			params = append(params, fields)
+		}
+	case SubscriptionNewPendingTransactions:
+		if len(fields) > 0 {
+			return nil, fmt.Errorf("%s: log fields require logs: %w", subscribe, ErrInvalidQuery)
+		}
+		if query.FullTransactions {
+			params = append(params, true)
+		}
+	case SubscriptionNewHeads, SubscriptionSyncing:
+		if len(fields) > 0 || query.FullTransactions {
+			return nil, fmt.Errorf("%s: unexpected subscription parameters: %w", subscribe, ErrInvalidQuery)
+		}
+	default:
+		return nil, fmt.Errorf("%s: unknown subscription type: %w", subscribe, ErrInvalidQuery)
+	}
+	return params, nil
 }

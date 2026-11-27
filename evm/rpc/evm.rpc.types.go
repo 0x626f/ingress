@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"errors"
 
 	"github.com/0x626f/ingress/transport"
 )
@@ -62,3 +63,10 @@ const (
 	SubscriptionNewPendingTransactions = "newPendingTransactions"
 	SubscriptionSyncing                = "syncing"
 )
+
+var (
+	// ErrInvalidQuery identifies invalid or conflicting query inputs.
+	ErrInvalidQuery = errors.New("evm rpc: invalid query")
+)
+
+var _ CoreClient = (*ThinClient)(nil)

@@ -20,9 +20,14 @@ func (client *ThinClient) GetBalance(ctx context.Context, query BalanceQuery) ([
 	if err := requireQueryField(getBalance, "address", query.Address); err != nil {
 		return nil, err
 	}
+	block, err := validateOnBlockQuery(getBalance, query.OnBlockQuery)
+	if err != nil {
+		return nil, err
+	}
+
 	return omitStream(client.handle(ctx,
 		APISpec{}.GetBalance,
-		QueryWithId(query.Id, query.Address, getOrDefault(BlockTagLatest, query.BlockTag)),
+		QueryWithId(query.Id, query.Address, block),
 	))
 }
 
@@ -31,9 +36,14 @@ func (client *ThinClient) GetCode(ctx context.Context, query CodeQuery) ([]byte,
 	if err := requireQueryField(getCode, "address", query.Address); err != nil {
 		return nil, err
 	}
+	block, err := validateOnBlockQuery(getCode, query.OnBlockQuery)
+	if err != nil {
+		return nil, err
+	}
+
 	return omitStream(client.handle(ctx,
 		APISpec{}.GetCode,
-		QueryWithId(query.Id, query.Address, getOrDefault(BlockTagLatest, query.BlockTag)),
+		QueryWithId(query.Id, query.Address, block),
 	))
 }
 
@@ -50,52 +60,33 @@ func (client *ThinClient) GetStorageAt(ctx context.Context, query GetStorageQuer
 	if slot == "" {
 		return nil, fmt.Errorf("%s: slot must be a decimal or 0x-prefixed quantity", getStorageAt)
 	}
+	block, err := validateOnBlockQuery(getStorageAt, query.OnBlockQuery)
+	if err != nil {
+		return nil, err
+	}
+
 	return omitStream(client.handle(ctx,
 		APISpec{}.GetStorageAt,
-		QueryWithId(query.Id, query.Address, slot, getOrDefault(BlockTagLatest, query.BlockTag)),
+		QueryWithId(query.Id, query.Address, slot, block),
 	))
 }
 
 // Call calls eth_call.
 func (client *ThinClient) Call(ctx context.Context, query CallQuery) ([]byte, error) {
-	rpcCallData := make(map[string]string)
-	addOptionalString(rpcCallData, "to", query.To)
-	addOptionalString(rpcCallData, "data", query.Data)
-
-	return omitStream(client.handle(ctx,
-		APISpec{}.Call,
-		QueryWithId(query.Id, rpcCallData, getOrDefault(BlockTagLatest, query.BlockTag)),
-	))
+	params, err := callParams(query)
+	if err != nil {
+		return nil, err
+	}
+	return omitStream(client.handle(ctx, APISpec{}.Call, QueryWithId(query.Id, params...)))
 }
 
 // EstimateGas calls eth_estimateGas.
 func (client *ThinClient) EstimateGas(ctx context.Context, query EstimateGasQuery) ([]byte, error) {
-	rpcCallData := make(map[string]string)
-	addOptionalString(rpcCallData, "to", query.To)
-	addOptionalString(rpcCallData, "from", query.From)
-	addOptionalString(rpcCallData, "data", query.Data)
-
-	quantities := []struct {
-		field string
-		value string
-	}{
-		{field: "gas", value: query.Gas},
-		{field: "gasPrice", value: query.GasPrice},
-		{field: "maxFeePerGas", value: query.MaxFeePerGas},
-		{field: "maxPriorityFeePerGas", value: query.MaxPriorityFeePerGas},
-		{field: "value", value: query.Value},
-		{field: "nonce", value: query.Nonce},
+	params, err := estimateGasParams(query)
+	if err != nil {
+		return nil, err
 	}
-	for _, quantity := range quantities {
-		if err := addOptionalQuantity(rpcCallData, estimateGas, quantity.field, quantity.value); err != nil {
-			return nil, err
-		}
-	}
-
-	return omitStream(client.handle(ctx,
-		APISpec{}.EstimateGas,
-		QueryWithId(query.Id, rpcCallData, getOrDefault(BlockTagLatest, query.BlockTag)),
-	))
+	return omitStream(client.handle(ctx, APISpec{}.EstimateGas, QueryWithId(query.Id, params...)))
 }
 
 // SendRawTransaction calls eth_sendRawTransaction.
@@ -145,12 +136,17 @@ func (client *ThinClient) GetTransactionCount(ctx context.Context, query Address
 	if err := requireQueryField(getTransactionCount, "address", query.Address); err != nil {
 		return nil, err
 	}
+	block, err := validateOnBlockQuery(getTransactionCount, query.OnBlockQuery)
+	if err != nil {
+		return nil, err
+	}
+
 	return omitStream(client.handle(ctx,
 		APISpec{}.GetTransactionCount,
 		QueryWithId(
 			query.Id,
 			query.Address,
-			getOrDefault(BlockTagLatest, query.BlockTag),
+			block,
 		),
 	))
 }
@@ -186,26 +182,74 @@ func (client *ThinClient) GetBlockByHash(ctx context.Context, query BlockQuery) 
 
 // GetLogs calls eth_getLogs.
 func (client *ThinClient) GetLogs(ctx context.Context, query LogsQuery) ([]byte, error) {
-	rpcCallData := map[string]any{}
-
-	if query.FromBlock != "" {
-		rpcCallData["fromBlock"] = query.FromBlock
+	fields, err := validateLogsQuery(query)
+	if err != nil {
+		return nil, err
 	}
+	return omitStream(client.handle(ctx, APISpec{}.GetLogs, QueryWithId(query.Id, fields)))
+}
 
-	if query.ToBlock != "" {
-		rpcCallData["toBlock"] = query.ToBlock
+func callParams(query CallQuery) ([]any, error) {
+	return transactionParams(call, query.OnBlockQuery, TransactionCall{
+		To:                   query.To,
+		From:                 query.From,
+		Data:                 query.Data,
+		Input:                query.Input,
+		Gas:                  query.Gas,
+		GasPrice:             query.GasPrice,
+		MaxFeePerGas:         query.MaxFeePerGas,
+		MaxPriorityFeePerGas: query.MaxPriorityFeePerGas,
+		MaxFeePerBlobGas:     query.MaxFeePerBlobGas,
+		Value:                query.Value,
+		Nonce:                query.Nonce,
+		Type:                 query.Type,
+		AccessList:           query.AccessList,
+		BlobVersionedHashes:  query.BlobVersionedHashes,
+	}, query.StateOverride, query.BlockOverrides)
+}
+
+func estimateGasParams(query EstimateGasQuery) ([]any, error) {
+	return transactionParams(estimateGas, query.OnBlockQuery, TransactionCall{
+		To:                   query.To,
+		From:                 query.From,
+		Data:                 query.Data,
+		Input:                query.Input,
+		Gas:                  query.Gas,
+		GasPrice:             query.GasPrice,
+		MaxFeePerGas:         query.MaxFeePerGas,
+		MaxPriorityFeePerGas: query.MaxPriorityFeePerGas,
+		MaxFeePerBlobGas:     query.MaxFeePerBlobGas,
+		Value:                query.Value,
+		Nonce:                query.Nonce,
+		Type:                 query.Type,
+		AccessList:           query.AccessList,
+		BlobVersionedHashes:  query.BlobVersionedHashes,
+	}, query.StateOverride, nil)
+}
+
+func transactionParams(method string, blockQuery OnBlockQuery, query TransactionCall, state map[string]AccountOverride, overrides *BlockOverrides) ([]any, error) {
+	fields, err := validateCallQuery(method, query)
+	if err != nil {
+		return nil, err
 	}
-
-	if query.Address != "" {
-		rpcCallData["address"] = query.Address
+	block, err := validateOnBlockQuery(method, blockQuery)
+	if err != nil {
+		return nil, err
 	}
-
-	if len(query.Topics) != 0 {
-		rpcCallData["topics"] = query.Topics
+	params := []any{fields, block}
+	if state != nil || overrides != nil {
+		normalized, err := validateStateOverride(method, state)
+		if err != nil {
+			return nil, err
+		}
+		params = append(params, normalized)
 	}
-
-	return omitStream(client.handle(ctx,
-		APISpec{}.GetLogs,
-		QueryWithId(query.Id, rpcCallData),
-	))
+	if overrides != nil {
+		normalized, err := validateBlockOverrides(method, overrides)
+		if err != nil {
+			return nil, err
+		}
+		params = append(params, normalized)
+	}
+	return params, nil
 }

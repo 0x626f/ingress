@@ -2,6 +2,8 @@ package rpc
 
 import (
 	"context"
+	"errors"
+	"fmt"
 	"testing"
 
 	"github.com/0x626f/ingress/jsonrpc"
@@ -694,3 +696,40 @@ func TestClient_GetLogs_AddressAndTopics(t *testing.T) {
 // ============================================================================
 // Subscribe / UnSubscribe
 // ============================================================================
+
+func TestHTTPMethodsReturnRawResultsAndNodeErrors(t *testing.T) {
+	fixtures := append(existingMethodFixtures(t), partAQueryFixtures(t)...)
+	for index, fixture := range fixtures {
+		if fixture.name == "Subscribe" || fixture.name == "UnSubscribe" {
+			continue
+		}
+		t.Run(fmt.Sprintf("%s/%d", fixture.name, index), func(t *testing.T) { assertHTTPFixture(t, fixture) })
+	}
+}
+
+func assertHTTPFixture(t *testing.T, fixture methodFixture) {
+	t.Helper()
+	for _, fail := range []bool{false, true} {
+		t.Run(fmt.Sprintf("node error=%v", fail), func(t *testing.T) {
+			client := fixtureHTTPClient(t, func(payload []byte) []byte {
+				request := parseReq(t, payload)
+				if request.Method != fixture.method {
+					t.Errorf("method = %s; want %s", request.Method, fixture.method)
+				}
+				if fail {
+					return rpcErrResp(request.ID, -32000, "test failure")
+				}
+				return []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"raw":true}}`, request.ID))
+			})
+			result, err := invokeMethodFixture(t, client, fixture)
+			if fail {
+				var nodeError *APIError
+				if !errors.As(err, &nodeError) || nodeError.Code != -32000 {
+					t.Fatalf("node error = %v", err)
+				}
+			} else if err != nil || string(result) != `{"raw":true}` {
+				t.Fatalf("result = %s, %v", result, err)
+			}
+		})
+	}
+}

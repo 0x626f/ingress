@@ -1,5 +1,7 @@
 package rpc
 
+import "github.com/0x626f/ingress/evm/model"
+
 // IdentifiedQuery carries an optional caller-supplied request ID.
 // When Id is zero the sequencer assigns one automatically.
 type IdentifiedQuery struct {
@@ -10,7 +12,9 @@ type IdentifiedQuery struct {
 // a block number in hex, or a block hash). An empty BlockTag defaults to "latest".
 type OnBlockQuery struct {
 	IdentifiedQuery
-	BlockTag string
+	BlockTag         string
+	BlockHash        string `json:",omitempty"`
+	RequireCanonical bool   `json:",omitempty"`
 }
 
 // AddressedQuery extends OnBlockQuery with a target Ethereum address.
@@ -36,6 +40,21 @@ type CallQuery struct {
 	To string
 	// Data is the optional ABI-encoded call data or contract creation bytecode.
 	Data string
+
+	From                 string
+	Gas                  string
+	GasPrice             string
+	MaxFeePerGas         string
+	MaxPriorityFeePerGas string
+	MaxFeePerBlobGas     string
+	Value                string
+	Nonce                string
+	Type                 string
+	AccessList           []model.AccessListEntry
+	BlobVersionedHashes  []string
+	Input                string
+	StateOverride        map[string]AccountOverride
+	BlockOverrides       *BlockOverrides
 }
 
 // GetStorageQuery is the input for eth_getStorageAt.
@@ -60,6 +79,12 @@ type EstimateGasQuery struct {
 	MaxPriorityFeePerGas string
 	Value                string
 	Nonce                string
+	AccessList           []model.AccessListEntry
+	Type                 string
+	MaxFeePerBlobGas     string
+	BlobVersionedHashes  []string
+	Input                string
+	StateOverride        map[string]AccountOverride
 }
 
 // TransactionQuery is used for eth_sendRawTransaction, eth_getTransactionByHash,
@@ -87,12 +112,15 @@ type BlockQuery struct {
 // LogsQuery is the input for eth_getLogs.
 type LogsQuery struct {
 	AddressedQuery
+	BlockHash string
 	// FromBlock is the start of the block range (block tag or hex number).
 	FromBlock string
 	// ToBlock is the optional end of the block range.
 	ToBlock string
 	// Topics is the ordered list of log topic filters.
-	Topics []string
+	Topics      []string
+	Addresses   []string
+	TopicFilter [][]string
 }
 
 // SubscribeQuery is the input for eth_subscribe.
@@ -103,7 +131,11 @@ type SubscribeQuery struct {
 	// Address filters log subscriptions to a specific contract address.
 	Address string
 	// Topics filters log subscriptions to specific topics.
-	Topics []string
+	Topics      []string
+	Addresses   []string
+	TopicFilter [][]string
+	// FullTransactions requests full objects for newPendingTransactions, a widely supported extension.
+	FullTransactions bool
 }
 
 // UnSubscribeQuery is the input for eth_unsubscribe.
@@ -155,4 +187,45 @@ func (params *QueryParams) Adjust() {
 	if params.Params == nil {
 		params.Params = []any{}
 	}
+}
+
+// TransactionCall is the shared transaction object for call, estimateGas and createAccessList.
+// Numeric fields accept decimal strings or 0x-prefixed hex quantities.
+type TransactionCall struct {
+	To   string
+	Data string
+
+	From                 string
+	Gas                  string
+	GasPrice             string
+	MaxFeePerGas         string
+	MaxPriorityFeePerGas string
+	MaxFeePerBlobGas     string
+	Value                string
+	Nonce                string
+	Type                 string
+	AccessList           []model.AccessListEntry
+	BlobVersionedHashes  []string
+	Input                string
+}
+
+// AccountOverride replaces selected account state for a simulated call.
+// State and StateDiff are mutually exclusive, including explicitly empty maps.
+type AccountOverride struct {
+	Balance   string            `json:"balance,omitempty"`
+	Nonce     string            `json:"nonce,omitempty"`
+	Code      string            `json:"code,omitempty"`
+	State     map[string]string `json:"state,omitempty"`
+	StateDiff map[string]string `json:"stateDiff,omitempty"`
+}
+
+// BlockOverrides replaces block context for eth_call.
+type BlockOverrides struct {
+	Number        string `json:"number,omitempty"`
+	Time          string `json:"time,omitempty"`
+	GasLimit      string `json:"gasLimit,omitempty"`
+	FeeRecipient  string `json:"feeRecipient,omitempty"`
+	PrevRandao    string `json:"prevRandao,omitempty"`
+	BaseFeePerGas string `json:"baseFeePerGas,omitempty"`
+	BlobBaseFee   string `json:"blobBaseFee,omitempty"`
 }

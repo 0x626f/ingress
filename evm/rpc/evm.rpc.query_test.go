@@ -1,0 +1,79 @@
+package rpc
+
+import (
+	"fmt"
+	"strings"
+	"testing"
+
+	"github.com/0x626f/ingress/evm/model"
+)
+
+func TestQueriesPreserveV022RequestBytes(t *testing.T) {
+	for _, fixture := range existingMethodFixtures(t) {
+		t.Run(fixture.name, func(t *testing.T) { assertQueryGolden(t, fixture) })
+	}
+}
+
+func assertQueryGolden(t *testing.T, fixture methodFixture) {
+	t.Helper()
+	mock := okHTTP()
+	var client CoreClient = withHTTP(mock)
+	var payload func() []byte = func() []byte { return mock.lastPayload }
+	if fixture.name == "Subscribe" || fixture.name == "UnSubscribe" {
+		ws := okWS()
+		t.Cleanup(func() { close(ws.events) })
+		client = withWS(ws)
+		payload = func() []byte { return ws.lastPayload }
+	}
+	if _, err := invokeMethodFixture(t, client, fixture); err != nil {
+		t.Fatal(err)
+	}
+	want := fmt.Sprintf(`{"jsonrpc":"2.0","id":1,"method":%q,"params":%s}`, fixture.method, fixture.params)
+	if got := string(payload()); got != want {
+		t.Fatalf("request = %s\nwant      %s", got, want)
+	}
+}
+
+func partAQueryFixtures(t *testing.T) []methodFixture {
+	t.Helper()
+	return []methodFixture{
+		{"Call", call, CallQuery{From: "0xf", Gas: "21000", GasPrice: "1", MaxFeePerGas: "2", MaxPriorityFeePerGas: "1", MaxFeePerBlobGas: "3", Value: "0", Nonce: "0", Type: "3", AccessList: []model.AccessListEntry{{Address: "0xa", StorageKeys: []string{"0x0"}}}, BlobVersionedHashes: []string{"0xb"}, Input: "0xaa", Data: "0xaa"}, `[{"accessList":[{"address":"0xa","storageKeys":["0x0"]}],"blobVersionedHashes":["0xb"],"data":"0xaa","from":"0xf","gas":"0x5208","gasPrice":"0x1","input":"0xaa","maxFeePerBlobGas":"0x3","maxFeePerGas":"0x2","maxPriorityFeePerGas":"0x1","nonce":"0x0","type":"0x3","value":"0x0"},"latest"]`},
+		{"Call", call, CallQuery{StateOverride: map[string]AccountOverride{"0xa": {Balance: "10", Nonce: "0", Code: "0x00", State: map[string]string{}}}}, `[{},"latest",{"0xa":{"balance":"0xa","code":"0x00","nonce":"0x0","state":{}}}]`},
+		{"Call", call, CallQuery{BlockOverrides: &BlockOverrides{Number: "16", Time: "32", GasLimit: "21000", FeeRecipient: "0xf", PrevRandao: "0xr", BaseFeePerGas: "1", BlobBaseFee: "2"}}, `[{},"latest",{},{"baseFeePerGas":"0x1","blobBaseFee":"0x2","feeRecipient":"0xf","gasLimit":"0x5208","number":"0x10","prevRandao":"0xr","time":"0x20"}]`},
+		{"Call", call, CallQuery{OnBlockQuery: OnBlockQuery{BlockHash: "0xb", RequireCanonical: true}}, `[{},{"blockHash":"0xb","requireCanonical":true}]`},
+		{"EstimateGas", estimateGas, EstimateGasQuery{Input: "0xaa", Type: "3", MaxFeePerBlobGas: "3", AccessList: []model.AccessListEntry{}, BlobVersionedHashes: []string{}, StateOverride: map[string]AccountOverride{"0xa": {StateDiff: map[string]string{"0x0": "0x1"}}}}, `[{"accessList":[],"blobVersionedHashes":[],"input":"0xaa","maxFeePerBlobGas":"0x3","type":"0x3"},"latest",{"0xa":{"stateDiff":{"0x0":"0x1"}}}]`},
+		{"GetLogs", getLogs, LogsQuery{BlockHash: "0xb", AddressedQuery: AddressedQuery{Address: "0xa"}, Addresses: []string{"0xb"}, TopicFilter: [][]string{nil, {"0xt"}, {"0xx", "0xy"}, nil}}, `[{"address":["0xa","0xb"],"blockHash":"0xb","topics":[null,"0xt",["0xx","0xy"]]}]`},
+		{"Subscribe", subscribe, SubscribeQuery{On: SubscriptionLogs, Addresses: []string{"0xa"}, TopicFilter: [][]string{nil, {"0xt"}, nil}}, `["logs",{"address":"0xa","topics":[null,"0xt"]}]`},
+		{"Subscribe", subscribe, SubscribeQuery{On: SubscriptionSyncing}, `["syncing"]`},
+		{"Subscribe", subscribe, SubscribeQuery{On: SubscriptionNewPendingTransactions, FullTransactions: true}, `["newPendingTransactions",true]`},
+	}
+}
+
+func TestQueriesEncodeExtendedParameters(t *testing.T) {
+	fixtures := partAQueryFixtures(t)
+	for index, fixture := range fixtures {
+		t.Run(fmt.Sprintf("%s/%d", fixture.name, index), func(t *testing.T) { assertQueryGolden(t, fixture) })
+	}
+	for _, name := range []string{"GetBalance", "GetCode", "GetStorageAt", "GetTransactionCount", "EstimateGas"} {
+		block := OnBlockQuery{BlockHash: "0xb"}
+		query := any(AddressedQuery{OnBlockQuery: block, Address: "0xa"})
+		params := `["0xa",{"blockHash":"0xb","requireCanonical":false}]`
+		switch name {
+		case "GetBalance":
+			query = BalanceQuery{AddressedQuery: query.(AddressedQuery)}
+		case "GetCode":
+			query = CodeQuery{AddressedQuery: query.(AddressedQuery)}
+		case "GetStorageAt":
+			query = GetStorageQuery{AddressedQuery: query.(AddressedQuery), Slot: "0"}
+			params = `["0xa","0x0",{"blockHash":"0xb","requireCanonical":false}]`
+		case "EstimateGas":
+			query = EstimateGasQuery{OnBlockQuery: block}
+			params = `[{},{"blockHash":"0xb","requireCanonical":false}]`
+		}
+		t.Run(name+"/block hash", func(t *testing.T) {
+			assertQueryGolden(t, methodFixture{name, "eth_" + lowerFirst(name), query, params})
+		})
+	}
+}
+
+func lowerFirst(value string) string { return strings.ToLower(value[:1]) + value[1:] }

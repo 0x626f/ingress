@@ -4,6 +4,10 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
 	"testing"
 	"time"
 
@@ -137,3 +141,68 @@ func okWS() *mockWSConnection {
 // ============================================================================
 // NewRawClient
 // ============================================================================
+
+// methodFixture pins the exact positional JSON for a typed method.
+type methodFixture struct {
+	name   string
+	method string
+	query  any
+	params string
+}
+
+func existingMethodFixtures(t *testing.T) []methodFixture {
+	t.Helper()
+	return []methodFixture{
+		{"ChainId", chainId, nil, `[]`},
+		{"BlockNumber", blockNumber, nil, `[]`},
+		{"GetBalance", getBalance, BalanceQuery{AddressedQuery: AddressedQuery{Address: "0xa"}}, `["0xa","latest"]`},
+		{"GetCode", getCode, CodeQuery{AddressedQuery: AddressedQuery{Address: "0xa"}}, `["0xa","latest"]`},
+		{"GetStorageAt", getStorageAt, GetStorageQuery{AddressedQuery: AddressedQuery{Address: "0xa"}, Slot: "0"}, `["0xa","0x0","latest"]`},
+		{"Call", call, CallQuery{To: "0xa", Data: "0xab"}, `[{"data":"0xab","to":"0xa"},"latest"]`},
+		{"EstimateGas", estimateGas, EstimateGasQuery{To: "0xa", From: "0xb", Data: "0xab", Gas: "21000", GasPrice: "1", MaxFeePerGas: "2", MaxPriorityFeePerGas: "1", Value: "0", Nonce: "0"}, `[{"data":"0xab","from":"0xb","gas":"0x5208","gasPrice":"0x1","maxFeePerGas":"0x2","maxPriorityFeePerGas":"0x1","nonce":"0x0","to":"0xa","value":"0x0"},"latest"]`},
+		{"SendRawTransaction", sendRawTransaction, TransactionQuery{Signed: "0xab"}, `["0xab"]`},
+		{"GetTransactionByHash", getTransactionByHash, TransactionQuery{Hash: "0xab"}, `["0xab"]`},
+		{"GetTransactionReceipt", getTransactionReceipt, TransactionQuery{Hash: "0xab"}, `["0xab"]`},
+		{"GetTransactionCount", getTransactionCount, AddressedQuery{Address: "0xa"}, `["0xa","latest"]`},
+		{"GetBlockByNumber", getBlockByNumber, BlockQuery{}, `["latest",false]`},
+		{"GetBlockByHash", getBlockByHash, BlockQuery{Hash: "0xab"}, `["0xab",false]`},
+		{"GetLogs", getLogs, LogsQuery{AddressedQuery: AddressedQuery{Address: "0xa"}, FromBlock: "0x0", ToBlock: "latest", Topics: []string{"0xt"}}, `[{"address":"0xa","fromBlock":"0x0","toBlock":"latest","topics":["0xt"]}]`},
+		{"Subscribe", subscribe, SubscribeQuery{On: SubscriptionLogs, Address: "0xa", Topics: []string{"0xt"}}, `["logs",{"address":"0xa","topics":["0xt"]}]`},
+		{"UnSubscribe", unsubscribe, UnSubscribeQuery{Subscription: "0x1"}, `["0x1"]`},
+	}
+}
+
+func invokeMethodFixture(t *testing.T, client CoreClient, fixture methodFixture) ([]byte, error) {
+	t.Helper()
+	args := []reflect.Value{reflect.ValueOf(context.Background())}
+	if fixture.query != nil {
+		args = append(args, reflect.ValueOf(fixture.query))
+	}
+	values := reflect.ValueOf(client).MethodByName(fixture.name).Call(args)
+	if err, ok := values[len(values)-1].Interface().(error); ok {
+		return nil, err
+	}
+	if fixture.name == "Subscribe" {
+		return []byte(values[0].String()), nil
+	}
+	return values[0].Interface().([]byte), nil
+}
+
+func fixtureHTTPClient(t *testing.T, respond func([]byte) []byte) *ThinClient {
+	t.Helper()
+	server := httptest.NewServer(http.HandlerFunc(func(writer http.ResponseWriter, request *http.Request) {
+		payload, err := io.ReadAll(request.Body)
+		if err != nil {
+			t.Errorf("read request: %v", err)
+			return
+		}
+		writer.Header().Set("Content-Type", "application/json")
+		_, _ = writer.Write(respond(payload))
+	}))
+	t.Cleanup(server.Close)
+	raw, err := NewRawClient(&ClientConfig{Resources: []string{server.URL}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw.HTTP()
+}

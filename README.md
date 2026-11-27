@@ -291,6 +291,13 @@ Solana also provides `NewRawClientWithContext(ctx, config)` so subscriptions can
 | `Subscribe(SubscribeQuery)` | `eth_subscribe` |
 | `UnSubscribe(UnSubscribeQuery)` | `eth_unsubscribe` |
 
+Queries support EIP-1898 block-hash selectors, transaction access lists and blob
+fee fields, state overrides, and `eth_call` block overrides. Decimal transaction
+quantities are normalized to hex. Logs support block hashes, multiple addresses,
+and positional wildcard/OR topics. Conflicting selectors and overrides fail before
+I/O. `newPendingTransactions` accepts `FullTransactions`, a widely supported node
+extension; `syncing` subscriptions use no extra parameters.
+
 Most EVM methods return `([]byte, error)`. Subscription calls use `evm.Subscription` IDs and raw message channels.
 
 ## Solana RPC Surface

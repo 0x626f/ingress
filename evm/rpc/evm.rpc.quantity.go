@@ -1,6 +1,8 @@
 package rpc
 
 import (
+	"fmt"
+	"math/big"
 	"strconv"
 	"strings"
 
@@ -61,4 +63,21 @@ func DecimalStringToHexQuantity(value string) string {
 // has a 0x prefix, otherwise it converts the decimal string to a hex quantity.
 func DecimalStringToHexQuantityOrDefault(value string) string {
 	return stringToHexOrDefault(value)
+}
+
+// normalizeQuantity accepts unsigned decimal or hex and emits a canonical quantity.
+func normalizeQuantity(method, field, value string) (string, error) {
+	base := 10
+	digits := value
+	if strings.HasPrefix(value, "0x") {
+		base, digits = 16, value[2:]
+	}
+	if digits == "" || strings.ContainsAny(digits, "+- \t\r\n_") {
+		return "", invalidQueryError{fmt.Sprintf("%s: %s must be a decimal or 0x-prefixed quantity", method, field)}
+	}
+	number, ok := new(big.Int).SetString(digits, base)
+	if !ok || number.Sign() < 0 {
+		return "", invalidQueryError{fmt.Sprintf("%s: %s must be a decimal or 0x-prefixed quantity", method, field)}
+	}
+	return "0x" + number.Text(16), nil
 }

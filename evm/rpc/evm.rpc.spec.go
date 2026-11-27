@@ -76,6 +76,9 @@ func (spec APISpec) SupportedMethod() []string {
 		getBlockByNumber,
 		getBlockByHash,
 		getLogs,
+		getStorageAt,
+		subscribe,
+		unsubscribe,
 	}
 }
 
