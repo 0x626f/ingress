@@ -3,28 +3,9 @@ package rpc
 import (
 	"context"
 	"fmt"
-	"time"
 
 	"github.com/0x626f/ingress/transport"
 )
-
-type ClientConfig struct {
-	// Resources is the list of endpoint URLs (http/https/ws/wss).
-	// At least one must be provided.
-	Resources []string
-	// ErrorOnInvalidResource causes NewRawClient to return an error when a resource
-	// URL cannot be parsed or has an unsupported scheme. When false, invalid
-	// resources are silently skipped.
-	ErrorOnInvalidResource bool
-	// RequestTimeout is the per-request deadline forwarded to each connection.
-	// Zero means no deadline.
-	RequestTimeout time.Duration
-	// KeepAlivePeriod is the idle interval after which a keep-alive probe is sent
-	// on WebSocket connections. Defaults to 15 s when zero.
-	KeepAlivePeriod time.Duration
-	// SubscriptionStreamSize is the buffer depth of subscription event channels.
-	SubscriptionStreamSize int
-}
 
 // RawClient manages HTTP and WebSocket connection pools for a Solana JSON-RPC node.
 // Use HTTP() and WS() to obtain a ThinClient for the desired transport.
@@ -138,11 +119,22 @@ func (client *RawClient) HasResourceByProtocol(kind transport.Protocol) bool {
 	}
 }
 
-func newThinClient(kind transport.Protocol, manager *transport.ConnectionManager, sequencer *transport.SequenceGenerator, subscriptionBufSize int) *ThinClient {
+func newThinClient(
+	kind transport.Protocol,
+	manager *transport.ConnectionManager,
+	sequencer *transport.SequenceGenerator,
+	subscriptionBufSize int,
+) *ThinClient {
 	return newThinClientWithContext(context.Background(), kind, manager, sequencer, subscriptionBufSize)
 }
 
-func newThinClientWithContext(ctx context.Context, kind transport.Protocol, manager *transport.ConnectionManager, sequencer *transport.SequenceGenerator, subscriptionBufSize int) *ThinClient {
+func newThinClientWithContext(
+	ctx context.Context,
+	kind transport.Protocol,
+	manager *transport.ConnectionManager,
+	sequencer *transport.SequenceGenerator,
+	subscriptionBufSize int,
+) *ThinClient {
 	if subscriptionBufSize == 0 {
 		subscriptionBufSize = 64
 	}

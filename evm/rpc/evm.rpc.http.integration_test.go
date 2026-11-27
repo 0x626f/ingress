@@ -49,14 +49,20 @@ type chainConfig struct {
 	DefaultContract string // deployed contract with non-empty bytecode
 }
 
-func (c *chainConfig) httpURL() string { return chainEnvOr(c.EnvPrefix, "HTTP_URL", c.DefaultHTTPURL) }
-func (c *chainConfig) wsURL() string   { return chainEnvOr(c.EnvPrefix, "WS_URL", c.DefaultWSURL) }
-func (c *chainConfig) address() string { return chainEnvOr(c.EnvPrefix, "ADDRESS", c.DefaultAddress) }
-func (c *chainConfig) contract() string {
-	return chainEnvOr(c.EnvPrefix, "CONTRACT", c.DefaultContract)
+func (config *chainConfig) httpURL() string {
+	return chainEnvOr(config.EnvPrefix, "HTTP_URL", config.DefaultHTTPURL)
 }
-func (c *chainConfig) txHash() string    { return chainEnvOr(c.EnvPrefix, "TX_HASH", "") }
-func (c *chainConfig) blockHash() string { return chainEnvOr(c.EnvPrefix, "BLOCK_HASH", "") }
+func (config *chainConfig) wsURL() string {
+	return chainEnvOr(config.EnvPrefix, "WS_URL", config.DefaultWSURL)
+}
+func (config *chainConfig) address() string {
+	return chainEnvOr(config.EnvPrefix, "ADDRESS", config.DefaultAddress)
+}
+func (config *chainConfig) contract() string {
+	return chainEnvOr(config.EnvPrefix, "CONTRACT", config.DefaultContract)
+}
+func (config *chainConfig) txHash() string    { return chainEnvOr(config.EnvPrefix, "TX_HASH", "") }
+func (config *chainConfig) blockHash() string { return chainEnvOr(config.EnvPrefix, "BLOCK_HASH", "") }
 
 func chainEnvOr(prefix, suffix, fallback string) string {
 	if v := os.Getenv(prefix + "_" + suffix); v != "" {

@@ -4,12 +4,11 @@ import (
 	"context"
 	"errors"
 	"reflect"
-	"sync"
 	"sync/atomic"
 	"testing"
-	"time"
 
 	"github.com/0x626f/ingress/solana/model"
+	"golang.org/x/sync/singleflight"
 )
 
 type proxyTestContextKey string
@@ -178,40 +177,45 @@ func TestProxyClient_PostprocessErrorOverridesSuccessfulCall(t *testing.T) {
 
 func TestProxyClient_InflightCacheCoalescesIdenticalCalls(t *testing.T) {
 	const workers = 8
-
 	proxy := NewProxyClient(ProxyClientOptions{Client: &ThinClient{}, InflightCache: true})
 	release := make(chan struct{})
 	started := make(chan struct{})
+	finished := make(chan struct{})
 	var calls atomic.Int32
-	var wg sync.WaitGroup
 
-	for i := 0; i < workers; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			result, err := proxy.raw(context.Background(), "GetHealth", nil, func(ctx context.Context) (model.RawResult, error) {
-				if calls.Add(1) == 1 {
-					close(started)
-				}
-				<-release
-				return model.RawResult("ok"), nil
-			})
-			if err != nil {
-				t.Errorf("proxy call failed: %v", err)
-				return
-			}
-			if string(result) != "ok" {
-				t.Errorf("unexpected result: %s", result)
-			}
-		}()
-	}
-
+	go func() {
+		defer close(finished)
+		result, err := proxy.raw(context.Background(), "GetHealth", nil, func(context.Context) (model.RawResult, error) {
+			calls.Add(1)
+			close(started)
+			<-release
+			return model.RawResult("ok"), nil
+		})
+		if err != nil || string(result) != "ok" {
+			t.Errorf("result=%s, error=%v; want ok, nil", result, err)
+		}
+	}()
 	<-started
-	time.Sleep(10 * time.Millisecond)
-	if got := calls.Load(); got != 1 {
-		close(release)
-		t.Fatalf("expected one in-flight call, got %d", got)
+
+	// DoChan registers each waiter synchronously while the proxy's call is held.
+	// This makes overlap explicit without depending on goroutine scheduling.
+	waiters := make([]<-chan singleflight.Result, workers-1)
+	for index := range waiters {
+		waiters[index] = proxy.inflight.DoChan(proxyKey("GetHealth", nil), func() (any, error) {
+			calls.Add(1)
+			return model.RawResult("duplicate"), nil
+		})
 	}
 	close(release)
-	wg.Wait()
+	<-finished
+	for _, waiter := range waiters {
+		result := <-waiter
+		value, ok := result.Val.(model.RawResult)
+		if !ok || string(value) != "ok" || result.Err != nil || !result.Shared {
+			t.Errorf("result=%+v; want shared ok result without error", result)
+		}
+	}
+	if got := calls.Load(); got != 1 {
+		t.Fatalf("calls=%d; want 1", got)
+	}
 }

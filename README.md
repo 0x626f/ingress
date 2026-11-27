@@ -30,50 +30,83 @@
 ```text
 github.com/0x626f/ingress
 ├── evm/
-│   ├── connection.go          # Legacy EVM transport API kept for compatibility
-│   ├── sequence_generator.go  # Legacy EVM request ID sequencer
 │   ├── model/
-│   │   ├── evm.model.types.go           # Shared EVM scalar types and decoding
-│   │   ├── evm.model.block.go           # Block response and transaction decoding
-│   │   ├── evm.model.transaction.go     # Transaction and access list entries
-│   │   ├── evm.model.receipt.go         # Transaction receipts and decoding
-│   │   ├── evm.model.proof.go           # Account and storage proofs
-│   │   ├── evm.model.access.list.go     # Access list results and decoding
-│   │   ├── evm.model.fee.go             # Fee history responses and decoding
-│   │   ├── evm.model.sync.go            # Sync status responses and decoding
-│   │   └── evm.model.log.go             # Event logs and decoding
-│   └── rpc/
-│       ├── evm.rpc.types.go             # CoreClient, block tags and subscription types
-│       ├── evm.rpc.query.go             # Typed query DTOs and positional parameters
-│       ├── evm.rpc.config.go            # ClientConfig and defaults
-│       ├── evm.rpc.raw.go               # RawClient and HTTP/WS pools
-│       ├── evm.rpc.spec.go              # JSON-RPC builders and response framing
-│       ├── evm.rpc.thin.go              # Shared ThinClient transport and stream handling
-│       ├── evm.rpc.http.go              # Typed request/response methods
-│       ├── evm.rpc.subscription.go      # WebSocket subscriptions and listeners
-│       ├── evm.rpc.filter.go            # Stateful filter methods and resource affinity
-│       ├── evm.rpc.batch.go             # Typed HTTP batches and response ordering
-│       ├── evm.rpc.proxy.go             # In-flight coalescing and proxy hooks
-│       ├── evm.rpc.validation.go        # Required fields and query validation
-│       ├── evm.rpc.quantity.go          # Hex quantity conversion
-│       └── evm.rpc.parse.go             # Raw response parsing
+│   │   ├── evm.model.access.list.go  # List response types and decoding
+│   │   ├── evm.model.block.go  # Block response types and decoding
+│   │   ├── evm.model.fee.go  # Fee response types and decoding
+│   │   ├── evm.model.log.go  # Log response types and decoding
+│   │   ├── evm.model.proof.go  # Proof response types and decoding
+│   │   ├── evm.model.receipt.go  # Receipt response types and decoding
+│   │   ├── evm.model.sync.go  # Sync response types and decoding
+│   │   ├── evm.model.transaction.go  # Transaction response types and decoding
+│   │   └── evm.model.types.go  # Shared contracts, scalar types and constants
+│   ├── rpc/
+│   │   ├── evm.rpc.batch.go  # Typed batches and response ordering
+│   │   ├── evm.rpc.config.go  # Configuration contracts
+│   │   ├── evm.rpc.filter.go  # Stateful filters and resource affinity
+│   │   ├── evm.rpc.http.go  # HTTP RPC operations
+│   │   ├── evm.rpc.parse.go  # Raw result parsing
+│   │   ├── evm.rpc.proxy.go  # Request coalescing and proxy hooks
+│   │   ├── evm.rpc.quantity.go  # Hex quantity conversion
+│   │   ├── evm.rpc.query.go  # Query types and serialization
+│   │   ├── evm.rpc.raw.go  # Client construction and transport pools
+│   │   ├── evm.rpc.spec.go  # JSON-RPC request and response framing
+│   │   ├── evm.rpc.subscription.go  # Subscription methods and event types
+│   │   ├── evm.rpc.thin.go  # Shared request and stream handling
+│   │   ├── evm.rpc.types.go  # Shared contracts, scalar types and constants
+│   │   └── evm.rpc.validation.go  # Boundary validation
+│   ├── evm.config.go  # Configuration contracts
+│   ├── evm.connection.go  # Base connection and transport construction
+│   ├── evm.http.go  # HTTP RPC operations
+│   ├── evm.pool.go  # Connection pooling and failover
+│   ├── evm.sequence.go  # Concurrent request ID sequencing
+│   ├── evm.types.go  # Shared contracts, scalar types and constants
+│   └── evm.ws.go  # WebSocket transport and lifecycle
+├── jsonrpc/
+│   ├── jsonrpc.encoding.go  # Binary and JSON encoding
+│   ├── jsonrpc.parse.go  # Raw result parsing
+│   └── jsonrpc.spec.go  # JSON-RPC request and response framing
 ├── solana/
 │   ├── model/
-│   │   └── core.go            # Solana response DTOs only
-│   ├── rpc/
-│   │   ├── core.go            # Solana CoreClient interface and query DTOs
-│   │   ├── http.go            # HTTP RPC methods
-│   │   ├── raw.go             # RawClient and context-aware construction
-│   │   ├── spec.go            # Solana JSON-RPC request/response spec helpers
-│   │   ├── thin.go            # Shared Solana ThinClient code
-│   │   ├── utils.go           # Raw parsing and base58 helpers
-│   │   └── ws.go              # WebSocket subscriptions
-├── jsonrpc/
-│   └── spec.go                # Shared JSON-RPC 2.0 helpers
-└── transport/
-    ├── connection.go          # Shared HTTP/WS transport and connection manager
-    └── sequence_generator.go  # Shared JSON-RPC request ID sequencing
+│   │   ├── solana.model.account.go  # Account response types and decoding
+│   │   ├── solana.model.block.go  # Block response types and decoding
+│   │   ├── solana.model.cluster.go  # Cluster response types and decoding
+│   │   ├── solana.model.epoch.go  # Epoch response types and decoding
+│   │   ├── solana.model.fee.go  # Fee response types and decoding
+│   │   ├── solana.model.inflation.go  # Inflation response types and decoding
+│   │   ├── solana.model.subscription.go  # Subscription methods and event types
+│   │   ├── solana.model.supply.go  # Supply response types and decoding
+│   │   ├── solana.model.token.go  # Token response types and decoding
+│   │   ├── solana.model.transaction.go  # Transaction response types and decoding
+│   │   ├── solana.model.types.go  # Shared contracts, scalar types and constants
+│   │   └── solana.model.vote.go  # Vote response types and decoding
+│   └── rpc/
+│       ├── solana.rpc.config.go  # Configuration contracts
+│       ├── solana.rpc.encoding.go  # Binary and JSON encoding
+│       ├── solana.rpc.http.go  # HTTP RPC operations
+│       ├── solana.rpc.parse.go  # Raw result parsing
+│       ├── solana.rpc.proxy.go  # Request coalescing and proxy hooks
+│       ├── solana.rpc.query.go  # Query types and serialization
+│       ├── solana.rpc.raw.go  # Client construction and transport pools
+│       ├── solana.rpc.spec.go  # JSON-RPC request and response framing
+│       ├── solana.rpc.subscription.go  # Subscription methods and event types
+│       ├── solana.rpc.thin.go  # Shared request and stream handling
+│       ├── solana.rpc.types.go  # Shared contracts, scalar types and constants
+│       └── solana.rpc.validation.go  # Boundary validation
+├── transport/
+│   ├── transport.config.go  # Configuration contracts
+│   ├── transport.connection.go  # Base connection and transport construction
+│   ├── transport.http.go  # HTTP RPC operations
+│   ├── transport.pool.go  # Connection pooling and failover
+│   ├── transport.sequence.go  # Concurrent request ID sequencing
+│   ├── transport.types.go  # Shared contracts, scalar types and constants
+│   └── transport.ws.go  # WebSocket transport and lifecycle
+└── ingress.platform.go  # Platform configuration and setup
 ```
+
+Tests mirror their production filenames. Shared harnesses live in `*.fixtures_test.go`;
+live RPC suites use `*.integration_test.go` and require the documented integration
+environment variables.
 
 ## Installation
 

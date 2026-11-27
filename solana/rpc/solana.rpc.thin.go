@@ -86,7 +86,12 @@ func (client *ThinClient) call(ctx context.Context, method string, params any) (
 	return &Response{Result: jsonrpc.RawMessage(result)}, nil
 }
 
-func (client *ThinClient) callWithManager(ctx context.Context, manager *transport.ConnectionManager, method string, params any) (*Response, error) {
+func (client *ThinClient) callWithManager(
+	ctx context.Context,
+	manager *transport.ConnectionManager,
+	method string,
+	params any,
+) (*Response, error) {
 	previous := client.manager
 	client.manager = manager
 	response, err := client.call(ctx, method, params)
@@ -106,7 +111,14 @@ func (client *ThinClient) preProcess(params *QueryParams) {
 	client.mu.Unlock()
 }
 
-func (client *ThinClient) postProcess(ctx context.Context, stream transport.RStream, timeout time.Duration, params *QueryParams, result []byte, failed bool) []byte {
+func (client *ThinClient) postProcess(
+	ctx context.Context,
+	stream transport.RStream,
+	timeout time.Duration,
+	params *QueryParams,
+	result []byte,
+	failed bool,
+) []byte {
 	if ctx == nil {
 		ctx = context.Background()
 	}
@@ -265,7 +277,11 @@ func (client *ThinClient) respond(source transport.RStream, message transport.Me
 	client.mu.Unlock()
 }
 
-func (client *ThinClient) handle(ctx context.Context, call func(*QueryParams) ([]byte, error), params *QueryParams) (result []byte, stream transport.RStream, err error) {
+func (client *ThinClient) handle(
+	ctx context.Context,
+	call func(*QueryParams) ([]byte, error),
+	params *QueryParams,
+) (result []byte, stream transport.RStream, err error) {
 	if ctx == nil {
 		ctx = context.Background()
 	}

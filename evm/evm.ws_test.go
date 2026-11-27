@@ -1,11 +1,9 @@
-package transport
+package evm
 
 import (
 	"context"
-	"errors"
 	"net/http"
 	"net/http/httptest"
-	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -14,237 +12,6 @@ import (
 	"github.com/gobwas/ws"
 	"github.com/gobwas/ws/wsutil"
 )
-
-// wsURL converts an httptest server URL to its ws:// equivalent.
-func wsURL(u string) string {
-	return "ws" + strings.TrimPrefix(u, "http")
-}
-
-// newEchoServer starts a WebSocket server that echoes every rpc frame back.
-func newEchoServer(t *testing.T) *httptest.Server {
-	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, _, _, err := ws.UpgradeHTTP(r, w)
-		if err != nil {
-			return
-		}
-		defer conn.Close()
-		for {
-			msg, op, err := wsutil.ReadClientData(conn)
-			if err != nil {
-				return
-			}
-			_ = wsutil.WriteServerMessage(conn, op, msg)
-		}
-	}))
-}
-
-// newPushServer starts a WebSocket server that sends messages once connected then closes.
-func newPushServer(t *testing.T, messages [][]byte) *httptest.Server {
-	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, _, _, err := ws.UpgradeHTTP(r, w)
-		if err != nil {
-			return
-		}
-		defer conn.Close()
-		for _, msg := range messages {
-			_ = wsutil.WriteServerText(conn, msg)
-		}
-	}))
-}
-
-func mustRecv(t *testing.T, ch <-chan Message, timeout time.Duration) (Message, bool) {
-	t.Helper()
-	select {
-	case data, ok := <-ch:
-		return data, ok
-	case <-time.After(timeout):
-		t.Error("timeout waiting for event")
-		return nil, false
-	}
-}
-
-// ============================================================================
-// NewRPCConnection
-// ============================================================================
-
-func TestNewRPCConnection_HTTP(t *testing.T) {
-	conn, err := NewRPCConnection(ConnectionParams{Resource: "http://localhost:8545"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := conn.(*HttpConnection); !ok {
-		t.Fatalf("expected *HttpConnection, got %T", conn)
-	}
-	if conn.Kind() != HTTP {
-		t.Errorf("expected HTTP kind, got %v", conn.Kind())
-	}
-	if conn.Resource() != "http://localhost:8545" {
-		t.Errorf("unexpected resource: %s", conn.Resource())
-	}
-}
-
-func TestNewRPCConnection_HTTPS(t *testing.T) {
-	conn, err := NewRPCConnection(ConnectionParams{Resource: "https://rpc.example.com"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := conn.(*HttpConnection); !ok {
-		t.Fatalf("expected *HttpConnection, got %T", conn)
-	}
-	if conn.Kind() != HTTP {
-		t.Errorf("expected HTTP kind, got %v", conn.Kind())
-	}
-}
-
-func TestNewRPCConnection_WS(t *testing.T) {
-	conn, err := NewRPCConnection(ConnectionParams{Resource: "ws://localhost:8546"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, ok := conn.(*WsConnection); !ok {
-		t.Fatalf("expected *WsConnection, got %T", conn)
-	}
-	if conn.Kind() != WS {
-		t.Errorf("expected WS kind, got %v", conn.Kind())
-	}
-}
-
-func TestNewRPCConnection_WSS(t *testing.T) {
-	conn, err := NewRPCConnection(ConnectionParams{Resource: "wss://rpc.example.com"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if conn.Kind() != WS {
-		t.Errorf("expected WS kind, got %v", conn.Kind())
-	}
-}
-
-func TestNewRPCConnection_UnsupportedScheme(t *testing.T) {
-	if _, err := NewRPCConnection(ConnectionParams{Resource: "ftp://bad"}); err == nil {
-		t.Error("expected error for unsupported scheme")
-	}
-}
-
-func TestNewRPCConnection_WS_DefaultBufferSize(t *testing.T) {
-	conn, err := NewRPCConnection(ConnectionParams{Resource: "ws://localhost:8546"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cap(conn.Stream()) != 64 {
-		t.Errorf("expected default stream capacity 64, got %d", cap(conn.Stream()))
-	}
-}
-
-func TestNewRPCConnection_WS_CustomBufferSize(t *testing.T) {
-	conn, err := NewRPCConnection(ConnectionParams{Resource: "ws://localhost:8546", StreamSize: 128})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if cap(conn.Stream()) != 128 {
-		t.Errorf("expected stream capacity 128, got %d", cap(conn.Stream()))
-	}
-}
-
-// ============================================================================
-// ConnectionManager
-// ============================================================================
-
-type stubConn struct {
-	response []byte
-	err      error
-}
-
-func (s *stubConn) Kind() Protocol                               { return HTTP }
-func (s *stubConn) Resource() string                             { return "" }
-func (s *stubConn) Timeout() time.Duration                       { return 0 }
-func (s *stubConn) Stream() <-chan Message                       { return nil }
-func (s *stubConn) Send(context.Context, []byte) ([]byte, error) { return s.response, s.err }
-
-func TestConnectionManager_Send_FirstSucceeds(t *testing.T) {
-	mgr := &ConnectionManager{}
-	mgr.AddConnection(&stubConn{response: []byte("first")})
-	mgr.AddConnection(&stubConn{response: []byte("second")})
-
-	result, _, _, err := mgr.Send(context.Background(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(result) != "first" {
-		t.Errorf("expected 'first', got %q", result)
-	}
-}
-
-func TestConnectionManager_Send_FirstFails_FallsBackToSecond(t *testing.T) {
-	mgr := &ConnectionManager{}
-	mgr.AddConnection(&stubConn{err: errors.New("fail")})
-	mgr.AddConnection(&stubConn{response: []byte("fallback")})
-
-	result, _, _, err := mgr.Send(context.Background(), nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(result) != "fallback" {
-		t.Errorf("expected 'fallback', got %q", result)
-	}
-}
-
-func TestConnectionManager_Send_AllFail_ReturnsError(t *testing.T) {
-	mgr := &ConnectionManager{}
-	mgr.AddConnection(&stubConn{err: errors.New("err1")})
-	mgr.AddConnection(&stubConn{err: errors.New("err2")})
-
-	if _, _, _, err := mgr.Send(context.Background(), nil); err == nil {
-		t.Error("expected error when all connections fail")
-	}
-}
-
-func TestConnectionManager_AddConnection_Chaining(t *testing.T) {
-	mgr := (&ConnectionManager{}).
-		AddConnection(&stubConn{}).
-		AddConnection(&stubConn{})
-	if len(mgr.connections) != 2 {
-		t.Errorf("expected 2 connections, got %d", len(mgr.connections))
-	}
-}
-
-// ============================================================================
-// HttpConnection
-// ============================================================================
-
-func TestHttpConnection_Send_ReturnsBody(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Write([]byte(`{"result":"ok"}`))
-	}))
-	defer srv.Close()
-
-	conn := &HttpConnection{BaseConnection{resource: srv.URL, kind: HTTP}}
-	result, err := conn.Send(context.Background(), []byte(`{"id":1}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if string(result) != `{"result":"ok"}` {
-		t.Errorf("unexpected body: %s", result)
-	}
-}
-
-func TestHttpConnection_Send_ConnectionRefused(t *testing.T) {
-	conn := &HttpConnection{BaseConnection{resource: "http://127.0.0.1:1", kind: HTTP}}
-	if _, err := conn.Send(context.Background(), []byte(`{}`)); err == nil {
-		t.Error("expected connection error")
-	}
-}
-
-func TestHttpConnection_Stream_ReturnsNil(t *testing.T) {
-	if (&HttpConnection{}).Stream() != nil {
-		t.Error("expected nil stream for HTTP connection")
-	}
-}
-
-// ============================================================================
-// WsConnection — Send
-// ============================================================================
 
 func TestWsConnection_Send_WritesPayload(t *testing.T) {
 	received := make(chan []byte, 1)
@@ -311,10 +78,6 @@ func TestWsConnection_Send_ConcurrentSafe(t *testing.T) {
 	}
 	wg.Wait()
 }
-
-// ============================================================================
-// WsConnection — RStream
-// ============================================================================
 
 func TestWsConnection_Stream_AvailableBeforeConnect(t *testing.T) {
 	conn, err := NewRPCConnection(ConnectionParams{Resource: "ws://localhost:8546"})
@@ -406,10 +169,6 @@ func TestWsConnection_Stream_DropsOldListenersOnReconnect(t *testing.T) {
 	}
 }
 
-// ============================================================================
-// WsConnection — close
-// ============================================================================
-
 func TestWsConnection_CloseConn_Idempotent(t *testing.T) {
 	srv := newEchoServer(t)
 	defer srv.Close()
@@ -452,43 +211,6 @@ func TestWsConnection_CloseConn_ClosesStream(t *testing.T) {
 	case <-time.After(time.Second):
 		t.Error("timeout waiting for stream to close after close")
 	}
-}
-
-// ============================================================================
-// WsConnection — keepAlive
-// ============================================================================
-
-// newPingCountServer starts a WS server that counts ping frames and responds
-// with pongs. It uses raw ws.ReadFrame so control frames are not swallowed by
-// the wsutil high-level API.
-func newPingCountServer(t *testing.T, pings *atomic.Int32) *httptest.Server {
-	t.Helper()
-	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, _, _, err := ws.UpgradeHTTP(r, w)
-		if err != nil {
-			return
-		}
-		defer conn.Close()
-		for {
-			fr, err := ws.ReadFrame(conn)
-			if err != nil {
-				return
-			}
-			// Client frames are masked; unmask before inspecting.
-			if fr.Header.Masked {
-				ws.Cipher(fr.Payload, fr.Header.Mask, 0)
-				fr.Header.Masked = false
-			}
-			switch fr.Header.OpCode {
-			case ws.OpPing:
-				pings.Add(1)
-				_ = ws.WriteFrame(conn, ws.NewPongFrame(fr.Payload))
-			case ws.OpClose:
-				_ = ws.WriteFrame(conn, ws.NewCloseFrame(nil))
-				return
-			}
-		}
-	}))
 }
 
 func TestWsConnection_KeepAlive_SendsPingWhenIdle(t *testing.T) {
@@ -589,10 +311,6 @@ func TestWsConnection_KeepAlive_ApplicationLevelMessage(t *testing.T) {
 	}
 }
 
-// ============================================================================
-// Multiple WsConnections — independence
-// ============================================================================
-
 func TestWsConnection_MultipleConnections_IndependentStreams(t *testing.T) {
 	srv1 := newEchoServer(t)
 	defer srv1.Close()
@@ -664,38 +382,4 @@ func TestWsConnection_MultipleConnections_CloseOneDoesNotAffectOther(t *testing.
 		t.Errorf("conn2 should still be functional: %v", err)
 	}
 	mustRecv(t, stream2, time.Second)
-}
-
-func TestConnectionManager_MultipleWS_FallbackOnSendError(t *testing.T) {
-	// srv1 accepts connection but immediately closes — subsequent writes fail.
-	srv1 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		conn, _, _, err := ws.UpgradeHTTP(r, w)
-		if err != nil {
-			return
-		}
-		conn.Close() // close immediately after upgrade
-	}))
-	defer srv1.Close()
-
-	srv2 := newEchoServer(t)
-	defer srv2.Close()
-
-	conn1, _ := NewRPCConnection(ConnectionParams{Resource: wsURL(srv1.URL)})
-	conn2, _ := NewRPCConnection(ConnectionParams{Resource: wsURL(srv2.URL)})
-
-	// Trigger conn1 to connect (and discover the broken socket) before the manager test.
-	conn1.Send(context.Background(), []byte(`{}`))
-	time.Sleep(50 * time.Millisecond) // let listen() detect the closed socket
-
-	mgr := &ConnectionManager{}
-	mgr.AddConnection(conn1)
-	mgr.AddConnection(conn2)
-
-	_, stream, _, err := mgr.Send(context.Background(), []byte(`{"id":1}`))
-	if err != nil {
-		t.Fatalf("expected fallback to succeed, got: %v", err)
-	}
-	if stream != conn2.Stream() {
-		t.Error("expected manager to have fallen back to conn2's stream")
-	}
 }

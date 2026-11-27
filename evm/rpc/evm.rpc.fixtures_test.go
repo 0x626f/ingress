@@ -35,14 +35,14 @@ type mockConnection struct {
 	callCount   int
 }
 
-func (m *mockConnection) Kind() transport.Protocol         { return m.kind }
-func (m *mockConnection) Resource() string                 { return "" }
-func (m *mockConnection) Timeout() time.Duration           { return 0 }
-func (m *mockConnection) Stream() <-chan transport.Message { return nil }
-func (m *mockConnection) Send(ctx context.Context, data []byte) ([]byte, error) {
-	m.callCount++
-	m.lastPayload = data
-	return m.response, m.err
+func (connection *mockConnection) Kind() transport.Protocol         { return connection.kind }
+func (connection *mockConnection) Resource() string                 { return "" }
+func (connection *mockConnection) Timeout() time.Duration           { return 0 }
+func (connection *mockConnection) Stream() <-chan transport.Message { return nil }
+func (connection *mockConnection) Send(ctx context.Context, data []byte) ([]byte, error) {
+	connection.callCount++
+	connection.lastPayload = data
+	return connection.response, connection.err
 }
 
 // rpcResp builds a JSON-RPC 2.0 string-result response.
@@ -109,28 +109,28 @@ type mockWSConnection struct {
 	noRespond   bool
 }
 
-func (m *mockWSConnection) Kind() transport.Protocol         { return m.kind }
-func (m *mockWSConnection) Resource() string                 { return "" }
-func (m *mockWSConnection) Timeout() time.Duration           { return m.timeout }
-func (m *mockWSConnection) Stream() <-chan transport.Message { return m.events }
-func (m *mockWSConnection) Send(ctx context.Context, data []byte) ([]byte, error) {
-	if m.sent != nil {
-		close(m.sent)
+func (connection *mockWSConnection) Kind() transport.Protocol         { return connection.kind }
+func (connection *mockWSConnection) Resource() string                 { return "" }
+func (connection *mockWSConnection) Timeout() time.Duration           { return connection.timeout }
+func (connection *mockWSConnection) Stream() <-chan transport.Message { return connection.events }
+func (connection *mockWSConnection) Send(ctx context.Context, data []byte) ([]byte, error) {
+	if connection.sent != nil {
+		close(connection.sent)
 	}
-	m.callCount++
-	m.lastPayload = data
-	if m.err != nil {
-		return nil, m.err
+	connection.callCount++
+	connection.lastPayload = data
+	if connection.err != nil {
+		return nil, connection.err
 	}
-	if m.noRespond {
+	if connection.noRespond {
 		return nil, nil
 	}
 	var req struct {
 		ID uint `json:"id"`
 	}
 	jsonrpc.Unmarshal(data, &req)
-	resp := []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":%q}`, req.ID, m.result))
-	go func() { m.events <- resp }()
+	resp := []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":%q}`, req.ID, connection.result))
+	go func() { connection.events <- resp }()
 	return nil, nil
 }
 

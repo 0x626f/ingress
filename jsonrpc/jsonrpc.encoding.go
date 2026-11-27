@@ -1,4 +1,4 @@
-// Package json provides the project's JSON codec.
+// Package jsonrpc provides the project's JSON codec.
 package jsonrpc
 
 import (

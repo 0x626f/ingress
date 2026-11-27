@@ -9,15 +9,6 @@ import (
 	"github.com/0x626f/ingress/solana/model"
 )
 
-func mustBuildMethodCall(t *testing.T, method string, params *QueryParams) string {
-	t.Helper()
-	payload, err := APISpec{}.BuildMethodCall(method, params)
-	if err != nil {
-		t.Fatalf("BuildMethodCall: %v", err)
-	}
-	return string(payload)
-}
-
 func TestGetConfirmedSlots_SerializesOptionalCommitment(t *testing.T) {
 	tests := []struct {
 		name  string

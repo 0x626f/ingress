@@ -157,7 +157,10 @@ func (client *ThinClient) GetLargestAccounts(ctx context.Context, query GetLarge
 	return client.rawMethod(ctx, RPCMethodGetLargestAccounts, rawCallParams(query.Id, optionalParams(nil, optionalQueryConfig(query))...))
 }
 
-func (client *ThinClient) GetMinimumBalanceForRentExemption(ctx context.Context, query GetMinimumBalanceForRentExemptionQuery) (model.RawResult, error) {
+func (client *ThinClient) GetMinimumBalanceForRentExemption(
+	ctx context.Context,
+	query GetMinimumBalanceForRentExemptionQuery,
+) (model.RawResult, error) {
 	return client.rawMethod(ctx, RPCMethodGetMinimumBalanceForRentExemption, rawCallParams(query.Id, optionalParams([]any{query.DataSize}, optionalCommitment(query.Commitment))...))
 }
 

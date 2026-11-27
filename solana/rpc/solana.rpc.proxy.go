@@ -108,7 +108,12 @@ func (client *ProxyClient) call(ctx context.Context, method string, query any, f
 	return result, err
 }
 
-func (client *ProxyClient) raw(ctx context.Context, method string, query any, fn func(context.Context) (model.RawResult, error)) (model.RawResult, error) {
+func (client *ProxyClient) raw(
+	ctx context.Context,
+	method string,
+	query any,
+	fn func(context.Context) (model.RawResult, error),
+) (model.RawResult, error) {
 	result, err := client.call(ctx, method, query, func(ctx context.Context) (any, error) { return fn(ctx) })
 	if result == nil {
 		return nil, err
@@ -116,7 +121,12 @@ func (client *ProxyClient) raw(ctx context.Context, method string, query any, fn
 	return result.(model.RawResult), err
 }
 
-func (client *ProxyClient) subscription(ctx context.Context, method string, query any, fn func(context.Context) (*Subscription, error)) (*Subscription, error) {
+func (client *ProxyClient) subscription(
+	ctx context.Context,
+	method string,
+	query any,
+	fn func(context.Context) (*Subscription, error),
+) (*Subscription, error) {
 	result, err := client.call(ctx, method, query, func(ctx context.Context) (any, error) { return fn(ctx) })
 	if result == nil {
 		return nil, err
@@ -130,7 +140,11 @@ func (client *ProxyClient) RawCall(ctx context.Context, method string, params ..
 	})
 }
 
-func (client *ProxyClient) RawSubscribe(ctx context.Context, subscribeMethod, unsubscribeMethod string, params ...any) (*Subscription, error) {
+func (client *ProxyClient) RawSubscribe(
+	ctx context.Context,
+	subscribeMethod, unsubscribeMethod string,
+	params ...any,
+) (*Subscription, error) {
 	return client.subscription(ctx, "RawSubscribe", proxyParams(subscribeMethod, unsubscribeMethod, params), func(ctx context.Context) (*Subscription, error) {
 		return client.client.RawSubscribe(ctx, subscribeMethod, unsubscribeMethod, params...)
 	})
@@ -147,7 +161,10 @@ func (client *ProxyClient) GetLargestAccounts(ctx context.Context, query GetLarg
 		return client.client.GetLargestAccounts(ctx, query)
 	})
 }
-func (client *ProxyClient) GetMinimumBalanceForRentExemption(ctx context.Context, query GetMinimumBalanceForRentExemptionQuery) (model.RawResult, error) {
+func (client *ProxyClient) GetMinimumBalanceForRentExemption(
+	ctx context.Context,
+	query GetMinimumBalanceForRentExemptionQuery,
+) (model.RawResult, error) {
 	return client.raw(ctx, "GetMinimumBalanceForRentExemption", query, func(ctx context.Context) (model.RawResult, error) {
 		return client.client.GetMinimumBalanceForRentExemption(ctx, query)
 	})
@@ -193,7 +210,10 @@ func (client *ProxyClient) GetLatestBlockhash(ctx context.Context, query GetLate
 		return client.client.GetLatestBlockhash(ctx, query)
 	})
 }
-func (client *ProxyClient) GetRecentPrioritizationFees(ctx context.Context, query GetRecentPrioritizationFeesQuery) (model.RawResult, error) {
+func (client *ProxyClient) GetRecentPrioritizationFees(
+	ctx context.Context,
+	query GetRecentPrioritizationFeesQuery,
+) (model.RawResult, error) {
 	return client.raw(ctx, "GetRecentPrioritizationFees", query, func(ctx context.Context) (model.RawResult, error) {
 		return client.client.GetRecentPrioritizationFees(ctx, query)
 	})
@@ -259,7 +279,10 @@ func (client *ProxyClient) GetBlockTime(ctx context.Context, query SlotQuery) (m
 func (client *ProxyClient) GetFirstAvailableBlock(ctx context.Context) (model.RawResult, error) {
 	return client.raw(ctx, "GetFirstAvailableBlock", nil, func(ctx context.Context) (model.RawResult, error) { return client.client.GetFirstAvailableBlock(ctx) })
 }
-func (client *ProxyClient) GetRecentPerformanceSamples(ctx context.Context, query GetRecentPerformanceSamplesQuery) (model.RawResult, error) {
+func (client *ProxyClient) GetRecentPerformanceSamples(
+	ctx context.Context,
+	query GetRecentPerformanceSamplesQuery,
+) (model.RawResult, error) {
 	return client.raw(ctx, "GetRecentPerformanceSamples", query, func(ctx context.Context) (model.RawResult, error) {
 		return client.client.GetRecentPerformanceSamples(ctx, query)
 	})

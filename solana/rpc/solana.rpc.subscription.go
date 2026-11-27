@@ -49,11 +49,19 @@ func (subscription *Subscription) Unsubscribe() error {
 	return err
 }
 
-func (client *ThinClient) RawSubscribe(ctx context.Context, subscribeMethod, unsubscribeMethod string, params ...any) (*Subscription, error) {
+func (client *ThinClient) RawSubscribe(
+	ctx context.Context,
+	subscribeMethod, unsubscribeMethod string,
+	params ...any,
+) (*Subscription, error) {
 	return client.rawSubscribeWithManager(ctx, subscribeMethod, unsubscribeMethod, params...)
 }
 
-func (client *ThinClient) rawSubscribeWithManager(ctx context.Context, subscribeMethod, unsubscribeMethod string, params ...any) (*Subscription, error) {
+func (client *ThinClient) rawSubscribeWithManager(
+	ctx context.Context,
+	subscribeMethod, unsubscribeMethod string,
+	params ...any,
+) (*Subscription, error) {
 	if client.kind != transport.WS {
 		return nil, fmt.Errorf("%s rpc doesn't support subscribe method", client.kind)
 	}
