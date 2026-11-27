@@ -23,6 +23,7 @@ package rpc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"os"
 	"strconv"
@@ -967,4 +968,30 @@ func unsupportedIntegrationMethod(err error) bool {
 	}
 	message := strings.ToLower(nodeError.Message)
 	return nodeError.Code == -32601 || nodeError.Code == -32004 || strings.Contains(message, "not supported") || strings.Contains(message, "unsupported") || strings.Contains(message, "not available") || strings.Contains(message, "not implemented")
+}
+
+func TestIntegrationHTTPPriorityTwoMethods(t *testing.T) {
+	forEachHTTPChain(t, func(t *testing.T, client *ThinClient, chain *chainConfig) {
+		for _, fixture := range GetBlockTransactionCountByHashFixtures(t) {
+			t.Run(fixture.method, func(t *testing.T) {
+				switch fixture.name {
+				case "GetBlockTransactionCountByHash", "GetUncleCountByBlockHash":
+					fixture.query = BlockQuery{Hash: resolvedBlockHash(t, client, chain)}
+				case "GetTransactionByBlockHashAndIndex":
+					fixture.query = BlockIndexQuery{BlockQuery: BlockQuery{Hash: resolvedBlockHash(t, client, chain)}, Index: "0"}
+				case "GetProof":
+					fixture.query = ProofQuery{AddressedQuery: AddressedQuery{Address: chain.address()}}
+				case "CreateAccessList":
+					fixture.query = CallQuery{To: chain.address()}
+				case "SimulateV1":
+					fixture.query = SimulateV1Query{Payload: json.RawMessage(`{"blockStateCalls":[{"calls":[]}]}`)}
+				}
+				_, err := invokeMethodFixture(t, client, fixture)
+				if unsupportedIntegrationMethod(err) {
+					t.Skipf("%s does not support %s", chain.Name, fixture.method)
+				}
+				requireRPC(t, chain.Name+" "+fixture.method, err)
+			})
+		}
+	})
 }

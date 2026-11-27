@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"math"
@@ -197,5 +198,40 @@ func TestFeeHistoryRejectsInvalidInputsBeforeIO(t *testing.T) {
 		if !errors.Is(err, ErrInvalidQuery) || mock.callCount != 0 {
 			t.Fatalf("error=%v; calls=%d", err, mock.callCount)
 		}
+	}
+}
+
+func TestPriorityTwoRejectsInvalidInputsBeforeIO(t *testing.T) {
+	for index, fixture := range []methodFixture{
+		{name: "GetBlockTransactionCountByHash", query: BlockQuery{}},
+		{name: "GetBlockTransactionCountByNumber", query: BlockQuery{Hash: "0xb"}},
+		{name: "GetBlockTransactionCountByNumber", query: BlockQuery{Number: "-1"}},
+		{name: "GetBlockTransactionCountByNumber", query: BlockQuery{Number: "1", OnBlockQuery: OnBlockQuery{BlockTag: "latest"}}},
+		{name: "GetBlockReceipts", query: BlockQuery{Hash: "0xa", OnBlockQuery: OnBlockQuery{BlockHash: "0xb"}}},
+		{name: "GetBlockReceipts", query: BlockQuery{Hash: "0xa", Number: "1"}},
+		{name: "GetBlockReceipts", query: BlockQuery{OnBlockQuery: OnBlockQuery{RequireCanonical: true}}},
+		{name: "GetTransactionByBlockHashAndIndex", query: BlockIndexQuery{BlockQuery: BlockQuery{Hash: "0xb"}}},
+		{name: "GetTransactionByBlockNumberAndIndex", query: BlockIndexQuery{Index: "-1"}},
+		{name: "GetUncleCountByBlockHash", query: BlockQuery{}},
+		{name: "GetProof", query: ProofQuery{}},
+		{name: "GetProof", query: ProofQuery{AddressedQuery: AddressedQuery{Address: "0xa", OnBlockQuery: OnBlockQuery{BlockTag: "latest", BlockHash: "0xb"}}}},
+		{name: "CreateAccessList", query: CallQuery{StateOverride: map[string]AccountOverride{}}},
+		{name: "CreateAccessList", query: CallQuery{BlockOverrides: &BlockOverrides{}}},
+		{name: "CreateAccessList", query: CallQuery{Input: "0xa", Data: "0xb"}},
+		{name: "SimulateV1", query: SimulateV1Query{}},
+		{name: "SimulateV1", query: SimulateV1Query{Payload: json.RawMessage(`[]`)}},
+		{name: "SimulateV1", query: SimulateV1Query{Payload: json.RawMessage(`null`)}},
+		{name: "SimulateV1", query: SimulateV1Query{Payload: json.RawMessage(`{} trailing`)}},
+		{name: "Sha3", query: Sha3Query{}},
+		{name: "Sha3", query: Sha3Query{Data: "0x1"}},
+		{name: "Sha3", query: Sha3Query{Data: "0xgg"}},
+	} {
+		t.Run(fmt.Sprintf("%s/%d", fixture.name, index), func(t *testing.T) {
+			mock := okHTTP()
+			_, err := invokeMethodFixture(t, withHTTP(mock), fixture)
+			if !errors.Is(err, ErrInvalidQuery) || mock.callCount != 0 {
+				t.Fatalf("error=%v; calls=%d", err, mock.callCount)
+			}
+		})
 	}
 }

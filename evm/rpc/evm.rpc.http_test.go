@@ -739,3 +739,9 @@ func TestGetBlockReceiptsMethodsReturnResultsAndErrors(t *testing.T) {
 		t.Run(fixture.name, func(t *testing.T) { assertHTTPFixture(t, fixture) })
 	}
 }
+
+func TestGetBlockTransactionCountByHashMethodsReturnResultsAndErrors(t *testing.T) {
+	for _, fixture := range GetBlockTransactionCountByHashFixtures(t) {
+		t.Run(fixture.name, func(t *testing.T) { assertHTTPFixture(t, fixture) })
+	}
+}

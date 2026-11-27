@@ -37,6 +37,8 @@ github.com/0x626f/ingress
 │   │   ├── evm.model.block.go           # Block response and transaction decoding
 │   │   ├── evm.model.transaction.go     # Transaction and access list entries
 │   │   ├── evm.model.receipt.go         # Transaction receipts and decoding
+│   │   ├── evm.model.proof.go           # Account and storage proofs
+│   │   ├── evm.model.access.list.go     # Access list results and decoding
 │   │   ├── evm.model.fee.go             # Fee history responses and decoding
 │   │   ├── evm.model.sync.go            # Sync status responses and decoding
 │   │   └── evm.model.log.go             # Event logs and decoding
@@ -298,6 +300,18 @@ Solana also provides `NewRawClientWithContext(ctx, config)` so subscriptions can
 | `NetVersion()` | `net_version` |
 | `Syncing()` | `eth_syncing` |
 | `ClientVersion()` | `web3_clientVersion` |
+| `GetBlockTransactionCountByHash(BlockQuery)` | `eth_getBlockTransactionCountByHash` |
+| `GetBlockTransactionCountByNumber(BlockQuery)` | `eth_getBlockTransactionCountByNumber` |
+| `GetTransactionByBlockHashAndIndex(BlockIndexQuery)` | `eth_getTransactionByBlockHashAndIndex` |
+| `GetTransactionByBlockNumberAndIndex(BlockIndexQuery)` | `eth_getTransactionByBlockNumberAndIndex` |
+| `GetUncleCountByBlockHash(BlockQuery)` | `eth_getUncleCountByBlockHash` |
+| `GetUncleCountByBlockNumber(BlockQuery)` | `eth_getUncleCountByBlockNumber` |
+| `GetProof(ProofQuery)` | `eth_getProof` |
+| `CreateAccessList(CallQuery)` | `eth_createAccessList` |
+| `SimulateV1(SimulateV1Query)` | `eth_simulateV1` |
+| `NetListening()` | `net_listening` |
+| `NetPeerCount()` | `net_peerCount` |
+| `Sha3(Sha3Query)` | `web3_sha3` |
 | `Subscribe(SubscribeQuery)` | `eth_subscribe` |
 | `UnSubscribe(UnSubscribeQuery)` | `eth_unsubscribe` |
 
@@ -485,3 +499,15 @@ fakes and adapters (including Operator’s `pkg/surfer` fakes) with these method
 - `NetVersion`
 - `Syncing`
 - `ClientVersion`
+- `GetBlockTransactionCountByHash`
+- `GetBlockTransactionCountByNumber`
+- `GetTransactionByBlockHashAndIndex`
+- `GetTransactionByBlockNumberAndIndex`
+- `GetUncleCountByBlockHash`
+- `GetUncleCountByBlockNumber`
+- `GetProof`
+- `CreateAccessList`
+- `SimulateV1`
+- `NetListening`
+- `NetPeerCount`
+- `Sha3`

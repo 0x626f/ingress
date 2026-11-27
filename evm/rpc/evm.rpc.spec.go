@@ -3,30 +3,42 @@ package rpc
 import "github.com/0x626f/ingress/jsonrpc"
 
 const (
-	chainId               = "eth_chainId"
-	blockNumber           = "eth_blockNumber"
-	getBalance            = "eth_getBalance"
-	getTransactionCount   = "eth_getTransactionCount"
-	getCode               = "eth_getCode"
-	getStorageAt          = "eth_getStorageAt"
-	call                  = "eth_call"
-	estimateGas           = "eth_estimateGas"
-	sendRawTransaction    = "eth_sendRawTransaction"
-	getTransactionByHash  = "eth_getTransactionByHash"
-	getTransactionReceipt = "eth_getTransactionReceipt"
-	getBlockByNumber      = "eth_getBlockByNumber"
-	getBlockByHash        = "eth_getBlockByHash"
-	getLogs               = "eth_getLogs"
-	subscribe             = "eth_subscribe"
-	unsubscribe           = "eth_unsubscribe"
-	getBlockReceipts      = "eth_getBlockReceipts"
-	gasPrice              = "eth_gasPrice"
-	maxPriorityFeePerGas  = "eth_maxPriorityFeePerGas"
-	blobBaseFee           = "eth_blobBaseFee"
-	feeHistory            = "eth_feeHistory"
-	netVersion            = "net_version"
-	syncing               = "eth_syncing"
-	clientVersion         = "web3_clientVersion"
+	chainId                             = "eth_chainId"
+	blockNumber                         = "eth_blockNumber"
+	getBalance                          = "eth_getBalance"
+	getTransactionCount                 = "eth_getTransactionCount"
+	getCode                             = "eth_getCode"
+	getStorageAt                        = "eth_getStorageAt"
+	call                                = "eth_call"
+	estimateGas                         = "eth_estimateGas"
+	sendRawTransaction                  = "eth_sendRawTransaction"
+	getTransactionByHash                = "eth_getTransactionByHash"
+	getTransactionReceipt               = "eth_getTransactionReceipt"
+	getBlockByNumber                    = "eth_getBlockByNumber"
+	getBlockByHash                      = "eth_getBlockByHash"
+	getLogs                             = "eth_getLogs"
+	subscribe                           = "eth_subscribe"
+	unsubscribe                         = "eth_unsubscribe"
+	getBlockReceipts                    = "eth_getBlockReceipts"
+	gasPrice                            = "eth_gasPrice"
+	maxPriorityFeePerGas                = "eth_maxPriorityFeePerGas"
+	blobBaseFee                         = "eth_blobBaseFee"
+	feeHistory                          = "eth_feeHistory"
+	netVersion                          = "net_version"
+	syncing                             = "eth_syncing"
+	clientVersion                       = "web3_clientVersion"
+	getBlockTransactionCountByHash      = "eth_getBlockTransactionCountByHash"
+	getBlockTransactionCountByNumber    = "eth_getBlockTransactionCountByNumber"
+	getTransactionByBlockHashAndIndex   = "eth_getTransactionByBlockHashAndIndex"
+	getTransactionByBlockNumberAndIndex = "eth_getTransactionByBlockNumberAndIndex"
+	getUncleCountByBlockHash            = "eth_getUncleCountByBlockHash"
+	getUncleCountByBlockNumber          = "eth_getUncleCountByBlockNumber"
+	getProof                            = "eth_getProof"
+	createAccessList                    = "eth_createAccessList"
+	simulateV1                          = "eth_simulateV1"
+	netListening                        = "net_listening"
+	netPeerCount                        = "net_peerCount"
+	sha3                                = "web3_sha3"
 )
 
 // APISpec builds and parses JSON-RPC 2.0 messages for the Ethereum API.
@@ -95,6 +107,18 @@ func (spec APISpec) SupportedMethod() []string {
 		netVersion,
 		syncing,
 		clientVersion,
+		getBlockTransactionCountByHash,
+		getBlockTransactionCountByNumber,
+		getTransactionByBlockHashAndIndex,
+		getTransactionByBlockNumberAndIndex,
+		getUncleCountByBlockHash,
+		getUncleCountByBlockNumber,
+		getProof,
+		createAccessList,
+		simulateV1,
+		netListening,
+		netPeerCount,
+		sha3,
 	}
 }
 
@@ -216,6 +240,66 @@ func (spec APISpec) Syncing(params *QueryParams) ([]byte, error) {
 // ClientVersion builds a web3_clientVersion request.
 func (spec APISpec) ClientVersion(params *QueryParams) ([]byte, error) {
 	return spec.buildMethodCall(clientVersion, params)
+}
+
+// GetBlockTransactionCountByHash builds a eth_getBlockTransactionCountByHash request.
+func (spec APISpec) GetBlockTransactionCountByHash(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(getBlockTransactionCountByHash, params)
+}
+
+// GetBlockTransactionCountByNumber builds a eth_getBlockTransactionCountByNumber request.
+func (spec APISpec) GetBlockTransactionCountByNumber(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(getBlockTransactionCountByNumber, params)
+}
+
+// GetTransactionByBlockHashAndIndex builds a eth_getTransactionByBlockHashAndIndex request.
+func (spec APISpec) GetTransactionByBlockHashAndIndex(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(getTransactionByBlockHashAndIndex, params)
+}
+
+// GetTransactionByBlockNumberAndIndex builds a eth_getTransactionByBlockNumberAndIndex request.
+func (spec APISpec) GetTransactionByBlockNumberAndIndex(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(getTransactionByBlockNumberAndIndex, params)
+}
+
+// GetUncleCountByBlockHash builds a eth_getUncleCountByBlockHash request.
+func (spec APISpec) GetUncleCountByBlockHash(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(getUncleCountByBlockHash, params)
+}
+
+// GetUncleCountByBlockNumber builds a eth_getUncleCountByBlockNumber request.
+func (spec APISpec) GetUncleCountByBlockNumber(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(getUncleCountByBlockNumber, params)
+}
+
+// GetProof builds a eth_getProof request.
+func (spec APISpec) GetProof(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(getProof, params)
+}
+
+// CreateAccessList builds a eth_createAccessList request.
+func (spec APISpec) CreateAccessList(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(createAccessList, params)
+}
+
+// SimulateV1 builds a eth_simulateV1 request.
+func (spec APISpec) SimulateV1(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(simulateV1, params)
+}
+
+// NetListening builds a net_listening request.
+func (spec APISpec) NetListening(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(netListening, params)
+}
+
+// NetPeerCount builds a net_peerCount request.
+func (spec APISpec) NetPeerCount(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(netPeerCount, params)
+}
+
+// Sha3 builds a web3_sha3 request.
+func (spec APISpec) Sha3(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(sha3, params)
 }
 
 func (spec APISpec) buildMethodCall(method string, params *QueryParams) ([]byte, error) {

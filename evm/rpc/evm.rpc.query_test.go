@@ -1,6 +1,7 @@
 package rpc
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"testing"
@@ -103,6 +104,41 @@ func TestFeeAndReceiptQueriesEncodeSelectors(t *testing.T) {
 		{"GetBlockReceipts", getBlockReceipts, BlockQuery{Hash: "0xb"}, `["0xb"]`},
 		{"GetBlockReceipts", getBlockReceipts, BlockQuery{Number: "16"}, `["0x10"]`},
 		{"FeeHistory", feeHistory, FeeHistoryQuery{BlockCount: "0x2", NewestBlock: "16"}, `["0x2","0x10",[]]`},
+	} {
+		t.Run(fixture.name, func(t *testing.T) { assertQueryGolden(t, fixture) })
+	}
+}
+
+func GetBlockTransactionCountByHashFixtures(t *testing.T) []methodFixture {
+	t.Helper()
+	return []methodFixture{
+		{"GetBlockTransactionCountByHash", getBlockTransactionCountByHash, BlockQuery{Hash: "0xb"}, `["0xb"]`},
+		{"GetBlockTransactionCountByNumber", getBlockTransactionCountByNumber, BlockQuery{Number: "16"}, `["0x10"]`},
+		{"GetTransactionByBlockHashAndIndex", getTransactionByBlockHashAndIndex, BlockIndexQuery{BlockQuery: BlockQuery{Hash: "0xb"}, Index: "0"}, `["0xb","0x0"]`},
+		{"GetTransactionByBlockNumberAndIndex", getTransactionByBlockNumberAndIndex, BlockIndexQuery{BlockQuery: BlockQuery{Number: "16"}, Index: "0"}, `["0x10","0x0"]`},
+		{"GetUncleCountByBlockHash", getUncleCountByBlockHash, BlockQuery{Hash: "0xb"}, `["0xb"]`},
+		{"GetUncleCountByBlockNumber", getUncleCountByBlockNumber, BlockQuery{Number: "16"}, `["0x10"]`},
+		{"GetProof", getProof, ProofQuery{AddressedQuery: AddressedQuery{Address: "0xa"}, StorageKeys: []string{"0x0"}}, `["0xa",["0x0"],"latest"]`},
+		{"CreateAccessList", createAccessList, CallQuery{To: "0xa", Input: "0xab", Value: "1"}, `[{"input":"0xab","to":"0xa","value":"0x1"},"latest"]`},
+		{"SimulateV1", simulateV1, SimulateV1Query{Payload: json.RawMessage(`{"blockStateCalls":[]}`)}, `[{"blockStateCalls":[]},"latest"]`},
+		{"NetListening", netListening, nil, `[]`},
+		{"NetPeerCount", netPeerCount, nil, `[]`},
+		{"Sha3", sha3, Sha3Query{Data: "0x1234"}, `["0x1234"]`},
+	}
+}
+
+func TestGetBlockTransactionCountByHashQueriesEncodeRequests(t *testing.T) {
+	for _, fixture := range GetBlockTransactionCountByHashFixtures(t) {
+		t.Run(fixture.name, func(t *testing.T) { assertQueryGolden(t, fixture) })
+	}
+}
+
+func TestProofAccessListAndSimulationEncodeBlockHashes(t *testing.T) {
+	block := OnBlockQuery{BlockHash: "0xb", RequireCanonical: true}
+	for _, fixture := range []methodFixture{
+		{"GetProof", getProof, ProofQuery{AddressedQuery: AddressedQuery{OnBlockQuery: block, Address: "0xa"}}, `["0xa",[],{"blockHash":"0xb","requireCanonical":true}]`},
+		{"CreateAccessList", createAccessList, CallQuery{OnBlockQuery: block}, `[{},{"blockHash":"0xb","requireCanonical":true}]`},
+		{"SimulateV1", simulateV1, SimulateV1Query{OnBlockQuery: block, Payload: json.RawMessage(`{}`)}, `[{},{"blockHash":"0xb","requireCanonical":true}]`},
 	} {
 		t.Run(fixture.name, func(t *testing.T) { assertQueryGolden(t, fixture) })
 	}

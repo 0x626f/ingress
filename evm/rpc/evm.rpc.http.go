@@ -301,3 +301,138 @@ func (client *ThinClient) Syncing(ctx context.Context) ([]byte, error) {
 func (client *ThinClient) ClientVersion(ctx context.Context) ([]byte, error) {
 	return omitStream(client.handle(ctx, APISpec{}.ClientVersion, QueryWithId(0)))
 }
+
+// GetBlockTransactionCountByHash calls eth_getBlockTransactionCountByHash.
+func (client *ThinClient) GetBlockTransactionCountByHash(ctx context.Context, query BlockQuery) ([]byte, error) {
+	if err := requireQueryField(getBlockTransactionCountByHash, "block hash", query.Hash); err != nil {
+		return nil, err
+	}
+	block, err := validateBlockQuery(getBlockTransactionCountByHash, query, true)
+	if err != nil {
+		return nil, err
+	}
+	return omitStream(client.handle(ctx, APISpec{}.GetBlockTransactionCountByHash, QueryWithId(query.Id, block)))
+}
+
+// GetBlockTransactionCountByNumber calls eth_getBlockTransactionCountByNumber.
+func (client *ThinClient) GetBlockTransactionCountByNumber(ctx context.Context, query BlockQuery) ([]byte, error) {
+	block, err := validateBlockQuery(getBlockTransactionCountByNumber, query, false)
+	if err != nil {
+		return nil, err
+	}
+	return omitStream(client.handle(ctx, APISpec{}.GetBlockTransactionCountByNumber, QueryWithId(query.Id, block)))
+}
+
+// GetTransactionByBlockHashAndIndex calls eth_getTransactionByBlockHashAndIndex.
+func (client *ThinClient) GetTransactionByBlockHashAndIndex(ctx context.Context, query BlockIndexQuery) ([]byte, error) {
+	if err := requireQueryField(getTransactionByBlockHashAndIndex, "block hash", query.Hash); err != nil {
+		return nil, err
+	}
+	block, err := validateBlockQuery(getTransactionByBlockHashAndIndex, query.BlockQuery, true)
+	if err != nil {
+		return nil, err
+	}
+	if err := requireQueryField(getTransactionByBlockHashAndIndex, "index", query.Index); err != nil {
+		return nil, err
+	}
+	index, err := normalizeQuantity(getTransactionByBlockHashAndIndex, "index", query.Index)
+	if err != nil {
+		return nil, err
+	}
+	return omitStream(client.handle(ctx, APISpec{}.GetTransactionByBlockHashAndIndex, QueryWithId(query.Id, block, index)))
+}
+
+// GetTransactionByBlockNumberAndIndex calls eth_getTransactionByBlockNumberAndIndex.
+func (client *ThinClient) GetTransactionByBlockNumberAndIndex(ctx context.Context, query BlockIndexQuery) ([]byte, error) {
+	block, err := validateBlockQuery(getTransactionByBlockNumberAndIndex, query.BlockQuery, false)
+	if err != nil {
+		return nil, err
+	}
+	if err := requireQueryField(getTransactionByBlockNumberAndIndex, "index", query.Index); err != nil {
+		return nil, err
+	}
+	index, err := normalizeQuantity(getTransactionByBlockNumberAndIndex, "index", query.Index)
+	if err != nil {
+		return nil, err
+	}
+	return omitStream(client.handle(ctx, APISpec{}.GetTransactionByBlockNumberAndIndex, QueryWithId(query.Id, block, index)))
+}
+
+// GetUncleCountByBlockHash calls eth_getUncleCountByBlockHash.
+func (client *ThinClient) GetUncleCountByBlockHash(ctx context.Context, query BlockQuery) ([]byte, error) {
+	if err := requireQueryField(getUncleCountByBlockHash, "block hash", query.Hash); err != nil {
+		return nil, err
+	}
+	block, err := validateBlockQuery(getUncleCountByBlockHash, query, true)
+	if err != nil {
+		return nil, err
+	}
+	return omitStream(client.handle(ctx, APISpec{}.GetUncleCountByBlockHash, QueryWithId(query.Id, block)))
+}
+
+// GetUncleCountByBlockNumber calls eth_getUncleCountByBlockNumber.
+func (client *ThinClient) GetUncleCountByBlockNumber(ctx context.Context, query BlockQuery) ([]byte, error) {
+	block, err := validateBlockQuery(getUncleCountByBlockNumber, query, false)
+	if err != nil {
+		return nil, err
+	}
+	return omitStream(client.handle(ctx, APISpec{}.GetUncleCountByBlockNumber, QueryWithId(query.Id, block)))
+}
+
+// GetProof calls eth_getProof.
+func (client *ThinClient) GetProof(ctx context.Context, query ProofQuery) ([]byte, error) {
+	if err := requireQueryField(getProof, "address", query.Address); err != nil {
+		return nil, err
+	}
+	block, err := validateOnBlockQuery(getProof, query.OnBlockQuery)
+	if err != nil {
+		return nil, err
+	}
+	keys := query.StorageKeys
+	if keys == nil {
+		keys = []string{}
+	}
+	return omitStream(client.handle(ctx, APISpec{}.GetProof, QueryWithId(query.Id, query.Address, keys, block)))
+}
+
+// CreateAccessList calls eth_createAccessList.
+func (client *ThinClient) CreateAccessList(ctx context.Context, query CallQuery) ([]byte, error) {
+	if query.StateOverride != nil || query.BlockOverrides != nil {
+		return nil, fmt.Errorf("%s: overrides are unavailable: %w", createAccessList, ErrInvalidQuery)
+	}
+	params, err := callParams(query)
+	if err != nil {
+		return nil, err
+	}
+	return omitStream(client.handle(ctx, APISpec{}.CreateAccessList, QueryWithId(query.Id, params...)))
+}
+
+// SimulateV1 calls eth_simulateV1.
+func (client *ThinClient) SimulateV1(ctx context.Context, query SimulateV1Query) ([]byte, error) {
+	if err := validateSimulateV1Query(query); err != nil {
+		return nil, err
+	}
+	block, err := validateOnBlockQuery(simulateV1, query.OnBlockQuery)
+	if err != nil {
+		return nil, err
+	}
+	return omitStream(client.handle(ctx, APISpec{}.SimulateV1, QueryWithId(query.Id, query.Payload, block)))
+}
+
+// NetListening calls net_listening.
+func (client *ThinClient) NetListening(ctx context.Context) ([]byte, error) {
+	return omitStream(client.handle(ctx, APISpec{}.NetListening, QueryWithId(0)))
+}
+
+// NetPeerCount calls net_peerCount.
+func (client *ThinClient) NetPeerCount(ctx context.Context) ([]byte, error) {
+	return omitStream(client.handle(ctx, APISpec{}.NetPeerCount, QueryWithId(0)))
+}
+
+// Sha3 calls web3_sha3.
+func (client *ThinClient) Sha3(ctx context.Context, query Sha3Query) ([]byte, error) {
+	if err := validateData(sha3, "data", query.Data); err != nil {
+		return nil, err
+	}
+	return omitStream(client.handle(ctx, APISpec{}.Sha3, QueryWithId(query.Id, query.Data)))
+}

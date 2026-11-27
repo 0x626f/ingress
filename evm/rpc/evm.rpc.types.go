@@ -56,6 +56,30 @@ type CoreClient interface {
 	Syncing(context.Context) ([]byte, error)
 	// ClientVersion calls web3_clientVersion.
 	ClientVersion(context.Context) ([]byte, error)
+	// GetBlockTransactionCountByHash calls eth_getBlockTransactionCountByHash.
+	GetBlockTransactionCountByHash(context.Context, BlockQuery) ([]byte, error)
+	// GetBlockTransactionCountByNumber calls eth_getBlockTransactionCountByNumber.
+	GetBlockTransactionCountByNumber(context.Context, BlockQuery) ([]byte, error)
+	// GetTransactionByBlockHashAndIndex calls eth_getTransactionByBlockHashAndIndex.
+	GetTransactionByBlockHashAndIndex(context.Context, BlockIndexQuery) ([]byte, error)
+	// GetTransactionByBlockNumberAndIndex calls eth_getTransactionByBlockNumberAndIndex.
+	GetTransactionByBlockNumberAndIndex(context.Context, BlockIndexQuery) ([]byte, error)
+	// GetUncleCountByBlockHash calls eth_getUncleCountByBlockHash.
+	GetUncleCountByBlockHash(context.Context, BlockQuery) ([]byte, error)
+	// GetUncleCountByBlockNumber calls eth_getUncleCountByBlockNumber.
+	GetUncleCountByBlockNumber(context.Context, BlockQuery) ([]byte, error)
+	// GetProof calls eth_getProof.
+	GetProof(context.Context, ProofQuery) ([]byte, error)
+	// CreateAccessList calls eth_createAccessList.
+	CreateAccessList(context.Context, CallQuery) ([]byte, error)
+	// SimulateV1 calls eth_simulateV1.
+	SimulateV1(context.Context, SimulateV1Query) ([]byte, error)
+	// NetListening calls net_listening.
+	NetListening(context.Context) ([]byte, error)
+	// NetPeerCount calls net_peerCount.
+	NetPeerCount(context.Context) ([]byte, error)
+	// Sha3 calls web3_sha3.
+	Sha3(context.Context, Sha3Query) ([]byte, error)
 	// Subscribe creates an eth_subscribe subscription (WebSocket only).
 	// It returns the subscription ID and a channel on which push events are delivered.
 	Subscribe(context.Context, SubscribeQuery) (transport.Subscription, transport.RStream, error)

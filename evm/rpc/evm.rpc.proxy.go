@@ -246,6 +246,74 @@ func (client *ProxyClient) ClientVersion(ctx context.Context) ([]byte, error) {
 	return client.bytes(ctx, "ClientVersion", nil, func(ctx context.Context) ([]byte, error) { return client.client.ClientVersion(ctx) })
 }
 
+// GetBlockTransactionCountByHash calls eth_getBlockTransactionCountByHash.
+func (client *ProxyClient) GetBlockTransactionCountByHash(ctx context.Context, query BlockQuery) ([]byte, error) {
+	return client.bytes(ctx, "GetBlockTransactionCountByHash", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.GetBlockTransactionCountByHash(ctx, query)
+	})
+}
+
+// GetBlockTransactionCountByNumber calls eth_getBlockTransactionCountByNumber.
+func (client *ProxyClient) GetBlockTransactionCountByNumber(ctx context.Context, query BlockQuery) ([]byte, error) {
+	return client.bytes(ctx, "GetBlockTransactionCountByNumber", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.GetBlockTransactionCountByNumber(ctx, query)
+	})
+}
+
+// GetTransactionByBlockHashAndIndex calls eth_getTransactionByBlockHashAndIndex.
+func (client *ProxyClient) GetTransactionByBlockHashAndIndex(ctx context.Context, query BlockIndexQuery) ([]byte, error) {
+	return client.bytes(ctx, "GetTransactionByBlockHashAndIndex", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.GetTransactionByBlockHashAndIndex(ctx, query)
+	})
+}
+
+// GetTransactionByBlockNumberAndIndex calls eth_getTransactionByBlockNumberAndIndex.
+func (client *ProxyClient) GetTransactionByBlockNumberAndIndex(ctx context.Context, query BlockIndexQuery) ([]byte, error) {
+	return client.bytes(ctx, "GetTransactionByBlockNumberAndIndex", query, func(ctx context.Context) ([]byte, error) {
+		return client.client.GetTransactionByBlockNumberAndIndex(ctx, query)
+	})
+}
+
+// GetUncleCountByBlockHash calls eth_getUncleCountByBlockHash.
+func (client *ProxyClient) GetUncleCountByBlockHash(ctx context.Context, query BlockQuery) ([]byte, error) {
+	return client.bytes(ctx, "GetUncleCountByBlockHash", query, func(ctx context.Context) ([]byte, error) { return client.client.GetUncleCountByBlockHash(ctx, query) })
+}
+
+// GetUncleCountByBlockNumber calls eth_getUncleCountByBlockNumber.
+func (client *ProxyClient) GetUncleCountByBlockNumber(ctx context.Context, query BlockQuery) ([]byte, error) {
+	return client.bytes(ctx, "GetUncleCountByBlockNumber", query, func(ctx context.Context) ([]byte, error) { return client.client.GetUncleCountByBlockNumber(ctx, query) })
+}
+
+// GetProof calls eth_getProof.
+func (client *ProxyClient) GetProof(ctx context.Context, query ProofQuery) ([]byte, error) {
+	return client.bytes(ctx, "GetProof", query, func(ctx context.Context) ([]byte, error) { return client.client.GetProof(ctx, query) })
+}
+
+// CreateAccessList calls eth_createAccessList.
+func (client *ProxyClient) CreateAccessList(ctx context.Context, query CallQuery) ([]byte, error) {
+	return client.bytes(ctx, "CreateAccessList", query, func(ctx context.Context) ([]byte, error) { return client.client.CreateAccessList(ctx, query) })
+}
+
+// SimulateV1 calls eth_simulateV1.
+func (client *ProxyClient) SimulateV1(ctx context.Context, query SimulateV1Query) ([]byte, error) {
+	return client.bytes(ctx, "SimulateV1", query, func(ctx context.Context) ([]byte, error) { return client.client.SimulateV1(ctx, query) })
+}
+
+// NetListening calls net_listening.
+func (client *ProxyClient) NetListening(ctx context.Context) ([]byte, error) {
+	return client.bytes(ctx, "NetListening", nil, func(ctx context.Context) ([]byte, error) { return client.client.NetListening(ctx) })
+}
+
+// NetPeerCount calls net_peerCount.
+func (client *ProxyClient) NetPeerCount(ctx context.Context) ([]byte, error) {
+	return client.bytes(ctx, "NetPeerCount", nil, func(ctx context.Context) ([]byte, error) { return client.client.NetPeerCount(ctx) })
+}
+
+// Sha3 calls web3_sha3.
+func (client *ProxyClient) Sha3(ctx context.Context, query Sha3Query) ([]byte, error) {
+	return client.bytes(ctx, "Sha3", query, func(ctx context.Context) ([]byte, error) { return client.client.Sha3(ctx, query) })
+}
+
 func (client *ProxyClient) Subscribe(ctx context.Context, query SubscribeQuery) (transport.Subscription, transport.RStream, error) {
 	result, err := client.call(ctx, "Subscribe", query, func(ctx context.Context) (any, error) {
 		subscription, stream, err := client.client.Subscribe(ctx, query)

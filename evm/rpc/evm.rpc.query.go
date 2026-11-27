@@ -1,6 +1,10 @@
 package rpc
 
-import "github.com/0x626f/ingress/evm/model"
+import (
+	"encoding/json"
+
+	"github.com/0x626f/ingress/evm/model"
+)
 
 // IdentifiedQuery carries an optional caller-supplied request ID.
 // When Id is zero the sequencer assigns one automatically.
@@ -236,4 +240,30 @@ type FeeHistoryQuery struct {
 	BlockCount        string
 	NewestBlock       string
 	RewardPercentiles []float64
+}
+
+// BlockIndexQuery is the input for eth_getTransactionByBlockHashAndIndex and eth_getTransactionByBlockNumberAndIndex.
+type BlockIndexQuery struct {
+	BlockQuery
+	// Index is the transaction position, as a decimal or 0x-prefixed quantity.
+	Index string
+}
+
+// ProofQuery is the input for eth_getProof.
+type ProofQuery struct {
+	AddressedQuery
+	StorageKeys []string
+}
+
+// SimulateV1Query is the input for eth_simulateV1.
+// Payload must be a JSON object; its evolving contents are passed through unchanged.
+type SimulateV1Query struct {
+	OnBlockQuery
+	Payload json.RawMessage
+}
+
+// Sha3Query is the input for web3_sha3.
+type Sha3Query struct {
+	IdentifiedQuery
+	Data string
 }

@@ -1,8 +1,12 @@
 package rpc
 
 import (
+	"bytes"
+	"encoding/hex"
+	"encoding/json"
 	"fmt"
 	"math"
+	"strings"
 )
 
 func requireQueryField(method, field, value string) error {
@@ -234,4 +238,22 @@ func feeHistoryParams(query FeeHistoryQuery) ([]any, error) {
 		percentiles = []float64{}
 	}
 	return []any{count, block, percentiles}, nil
+}
+
+func validateSimulateV1Query(query SimulateV1Query) error {
+	payload := bytes.TrimSpace(query.Payload)
+	if !json.Valid(payload) || len(payload) == 0 || payload[0] != '{' {
+		return fmt.Errorf("%s: payload must be a JSON object: %w", simulateV1, ErrInvalidQuery)
+	}
+	return nil
+}
+
+func validateData(method, field, value string) error {
+	if !strings.HasPrefix(value, "0x") {
+		return fmt.Errorf("%s: %s requires a 0x prefix: %w", method, field, ErrInvalidQuery)
+	}
+	if _, err := hex.DecodeString(value[2:]); err != nil {
+		return fmt.Errorf("%s: %s must be hex data: %w", method, field, ErrInvalidQuery)
+	}
+	return nil
 }
