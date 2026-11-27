@@ -253,3 +253,51 @@ func transactionParams(method string, blockQuery OnBlockQuery, query Transaction
 	}
 	return params, nil
 }
+
+// GetBlockReceipts calls eth_getBlockReceipts.
+func (client *ThinClient) GetBlockReceipts(ctx context.Context, query BlockQuery) ([]byte, error) {
+	block, err := validateBlockQuery(getBlockReceipts, query, true)
+	if err != nil {
+		return nil, err
+	}
+	return omitStream(client.handle(ctx, APISpec{}.GetBlockReceipts, QueryWithId(query.Id, block)))
+}
+
+// GasPrice calls eth_gasPrice.
+func (client *ThinClient) GasPrice(ctx context.Context) ([]byte, error) {
+	return omitStream(client.handle(ctx, APISpec{}.GasPrice, QueryWithId(0)))
+}
+
+// MaxPriorityFeePerGas calls eth_maxPriorityFeePerGas.
+func (client *ThinClient) MaxPriorityFeePerGas(ctx context.Context) ([]byte, error) {
+	return omitStream(client.handle(ctx, APISpec{}.MaxPriorityFeePerGas, QueryWithId(0)))
+}
+
+// BlobBaseFee calls eth_blobBaseFee.
+func (client *ThinClient) BlobBaseFee(ctx context.Context) ([]byte, error) {
+	return omitStream(client.handle(ctx, APISpec{}.BlobBaseFee, QueryWithId(0)))
+}
+
+// FeeHistory calls eth_feeHistory.
+func (client *ThinClient) FeeHistory(ctx context.Context, query FeeHistoryQuery) ([]byte, error) {
+	params, err := feeHistoryParams(query)
+	if err != nil {
+		return nil, err
+	}
+	return omitStream(client.handle(ctx, APISpec{}.FeeHistory, QueryWithId(query.Id, params...)))
+}
+
+// NetVersion calls net_version.
+func (client *ThinClient) NetVersion(ctx context.Context) ([]byte, error) {
+	return omitStream(client.handle(ctx, APISpec{}.NetVersion, QueryWithId(0)))
+}
+
+// Syncing calls eth_syncing.
+func (client *ThinClient) Syncing(ctx context.Context) ([]byte, error) {
+	return omitStream(client.handle(ctx, APISpec{}.Syncing, QueryWithId(0)))
+}
+
+// ClientVersion calls web3_clientVersion.
+func (client *ThinClient) ClientVersion(ctx context.Context) ([]byte, error) {
+	return omitStream(client.handle(ctx, APISpec{}.ClientVersion, QueryWithId(0)))
+}

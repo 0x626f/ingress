@@ -19,6 +19,14 @@ const (
 	getLogs               = "eth_getLogs"
 	subscribe             = "eth_subscribe"
 	unsubscribe           = "eth_unsubscribe"
+	getBlockReceipts      = "eth_getBlockReceipts"
+	gasPrice              = "eth_gasPrice"
+	maxPriorityFeePerGas  = "eth_maxPriorityFeePerGas"
+	blobBaseFee           = "eth_blobBaseFee"
+	feeHistory            = "eth_feeHistory"
+	netVersion            = "net_version"
+	syncing               = "eth_syncing"
+	clientVersion         = "web3_clientVersion"
 )
 
 // APISpec builds and parses JSON-RPC 2.0 messages for the Ethereum API.
@@ -79,6 +87,14 @@ func (spec APISpec) SupportedMethod() []string {
 		getStorageAt,
 		subscribe,
 		unsubscribe,
+		getBlockReceipts,
+		gasPrice,
+		maxPriorityFeePerGas,
+		blobBaseFee,
+		feeHistory,
+		netVersion,
+		syncing,
+		clientVersion,
 	}
 }
 
@@ -160,6 +176,46 @@ func (spec APISpec) Subscribe(params *QueryParams) ([]byte, error) {
 // Unsubscribe builds an eth_unsubscribe request.
 func (spec APISpec) Unsubscribe(params *QueryParams) ([]byte, error) {
 	return spec.buildMethodCall(unsubscribe, params)
+}
+
+// GetBlockReceipts builds a eth_getBlockReceipts request.
+func (spec APISpec) GetBlockReceipts(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(getBlockReceipts, params)
+}
+
+// GasPrice builds a eth_gasPrice request.
+func (spec APISpec) GasPrice(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(gasPrice, params)
+}
+
+// MaxPriorityFeePerGas builds a eth_maxPriorityFeePerGas request.
+func (spec APISpec) MaxPriorityFeePerGas(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(maxPriorityFeePerGas, params)
+}
+
+// BlobBaseFee builds a eth_blobBaseFee request.
+func (spec APISpec) BlobBaseFee(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(blobBaseFee, params)
+}
+
+// FeeHistory builds a eth_feeHistory request.
+func (spec APISpec) FeeHistory(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(feeHistory, params)
+}
+
+// NetVersion builds a net_version request.
+func (spec APISpec) NetVersion(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(netVersion, params)
+}
+
+// Syncing builds a eth_syncing request.
+func (spec APISpec) Syncing(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(syncing, params)
+}
+
+// ClientVersion builds a web3_clientVersion request.
+func (spec APISpec) ClientVersion(params *QueryParams) ([]byte, error) {
+	return spec.buildMethodCall(clientVersion, params)
 }
 
 func (spec APISpec) buildMethodCall(method string, params *QueryParams) ([]byte, error) {

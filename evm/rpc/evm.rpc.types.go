@@ -40,6 +40,22 @@ type CoreClient interface {
 	GetBlockByHash(context.Context, BlockQuery) ([]byte, error)
 	// GetLogs returns logs matching the given filter.
 	GetLogs(context.Context, LogsQuery) ([]byte, error)
+	// GetBlockReceipts calls eth_getBlockReceipts.
+	GetBlockReceipts(context.Context, BlockQuery) ([]byte, error)
+	// GasPrice calls eth_gasPrice.
+	GasPrice(context.Context) ([]byte, error)
+	// MaxPriorityFeePerGas calls eth_maxPriorityFeePerGas.
+	MaxPriorityFeePerGas(context.Context) ([]byte, error)
+	// BlobBaseFee calls eth_blobBaseFee.
+	BlobBaseFee(context.Context) ([]byte, error)
+	// FeeHistory calls eth_feeHistory.
+	FeeHistory(context.Context, FeeHistoryQuery) ([]byte, error)
+	// NetVersion calls net_version.
+	NetVersion(context.Context) ([]byte, error)
+	// Syncing calls eth_syncing.
+	Syncing(context.Context) ([]byte, error)
+	// ClientVersion calls web3_clientVersion.
+	ClientVersion(context.Context) ([]byte, error)
 	// Subscribe creates an eth_subscribe subscription (WebSocket only).
 	// It returns the subscription ID and a channel on which push events are delivered.
 	Subscribe(context.Context, SubscribeQuery) (transport.Subscription, transport.RStream, error)

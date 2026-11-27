@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"testing"
 )
 
@@ -178,5 +179,23 @@ func TestExtendedQueriesRejectConflictingInputsBeforeIO(t *testing.T) {
 				t.Fatal("invalid query performed I/O")
 			}
 		})
+	}
+}
+
+func TestFeeHistoryRejectsInvalidInputsBeforeIO(t *testing.T) {
+	for _, query := range []FeeHistoryQuery{
+		{}, {BlockCount: "0"}, {BlockCount: "-1"}, {BlockCount: "0x"},
+		{BlockCount: "1", NewestBlock: "wrong"},
+		{BlockCount: "1", RewardPercentiles: []float64{51, 50}},
+		{BlockCount: "1", RewardPercentiles: []float64{-1}},
+		{BlockCount: "1", RewardPercentiles: []float64{101}},
+		{BlockCount: "1", RewardPercentiles: []float64{math.NaN()}},
+		{BlockCount: "1", RewardPercentiles: []float64{math.Inf(1)}},
+	} {
+		mock := okHTTP()
+		_, err := withHTTP(mock).FeeHistory(context.Background(), query)
+		if !errors.Is(err, ErrInvalidQuery) || mock.callCount != 0 {
+			t.Fatalf("error=%v; calls=%d", err, mock.callCount)
+		}
 	}
 }

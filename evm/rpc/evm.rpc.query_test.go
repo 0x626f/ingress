@@ -77,3 +77,33 @@ func TestQueriesEncodeExtendedParameters(t *testing.T) {
 }
 
 func lowerFirst(value string) string { return strings.ToLower(value[:1]) + value[1:] }
+
+func GetBlockReceiptsFixtures(t *testing.T) []methodFixture {
+	t.Helper()
+	return []methodFixture{
+		{"GetBlockReceipts", getBlockReceipts, BlockQuery{}, `["latest"]`},
+		{"GasPrice", gasPrice, nil, `[]`},
+		{"MaxPriorityFeePerGas", maxPriorityFeePerGas, nil, `[]`},
+		{"BlobBaseFee", blobBaseFee, nil, `[]`},
+		{"FeeHistory", feeHistory, FeeHistoryQuery{BlockCount: "10", RewardPercentiles: []float64{0, 50, 100}}, `["0xa","latest",[0,50,100]]`},
+		{"NetVersion", netVersion, nil, `[]`},
+		{"Syncing", syncing, nil, `[]`},
+		{"ClientVersion", clientVersion, nil, `[]`},
+	}
+}
+
+func TestGetBlockReceiptsQueriesEncodeRequests(t *testing.T) {
+	for _, fixture := range GetBlockReceiptsFixtures(t) {
+		t.Run(fixture.name, func(t *testing.T) { assertQueryGolden(t, fixture) })
+	}
+}
+
+func TestFeeAndReceiptQueriesEncodeSelectors(t *testing.T) {
+	for _, fixture := range []methodFixture{
+		{"GetBlockReceipts", getBlockReceipts, BlockQuery{Hash: "0xb"}, `["0xb"]`},
+		{"GetBlockReceipts", getBlockReceipts, BlockQuery{Number: "16"}, `["0x10"]`},
+		{"FeeHistory", feeHistory, FeeHistoryQuery{BlockCount: "0x2", NewestBlock: "16"}, `["0x2","0x10",[]]`},
+	} {
+		t.Run(fixture.name, func(t *testing.T) { assertQueryGolden(t, fixture) })
+	}
+}

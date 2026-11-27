@@ -2,6 +2,7 @@ package rpc
 
 import (
 	"fmt"
+	"math"
 )
 
 func requireQueryField(method, field, value string) error {
@@ -172,3 +173,65 @@ type invalidQueryError struct{ message string }
 
 func (err invalidQueryError) Error() string { return err.message }
 func (err invalidQueryError) Unwrap() error { return ErrInvalidQuery }
+
+func validateBlockNumber(method, value string) (string, error) {
+	switch value {
+	case BlockTagLatest, BlockTagEarliest, BlockTagPending, BlockTagSafe, BlockTagFinalized:
+		return value, nil
+	default:
+		return normalizeQuantity(method, "block number", value)
+	}
+}
+
+func validateBlockQuery(method string, query BlockQuery, allowHash bool) (string, error) {
+	hash := query.Hash
+	if query.BlockHash != "" {
+		if hash != "" {
+			return "", fmt.Errorf("%s: multiple block hashes: %w", method, ErrInvalidQuery)
+		}
+		hash = query.BlockHash
+	}
+	if hash != "" {
+		if !allowHash || query.Number != "" || query.BlockTag != "" || query.RequireCanonical {
+			return "", fmt.Errorf("%s: conflicting block selectors: %w", method, ErrInvalidQuery)
+		}
+		return hash, nil
+	}
+	if query.RequireCanonical {
+		return "", fmt.Errorf("%s: requireCanonical is unavailable for this selector: %w", method, ErrInvalidQuery)
+	}
+	if query.Number != "" {
+		if query.BlockTag != "" {
+			return "", fmt.Errorf("%s: number and tag are mutually exclusive: %w", method, ErrInvalidQuery)
+		}
+		return normalizeQuantity(method, "block number", query.Number)
+	}
+	return validateBlockNumber(method, getOrDefault(BlockTagLatest, query.BlockTag))
+}
+
+func feeHistoryParams(query FeeHistoryQuery) ([]any, error) {
+	if err := requireQueryField(feeHistory, "block count", query.BlockCount); err != nil {
+		return nil, err
+	}
+	count, err := normalizeQuantity(feeHistory, "block count", query.BlockCount)
+	if err != nil {
+		return nil, err
+	}
+	if count == "0x0" {
+		return nil, fmt.Errorf("%s: block count must be positive: %w", feeHistory, ErrInvalidQuery)
+	}
+	block, err := validateBlockNumber(feeHistory, getOrDefault(BlockTagLatest, query.NewestBlock))
+	if err != nil {
+		return nil, err
+	}
+	for index, percentile := range query.RewardPercentiles {
+		if math.IsNaN(percentile) || math.IsInf(percentile, 0) || percentile < 0 || percentile > 100 || (index > 0 && percentile < query.RewardPercentiles[index-1]) {
+			return nil, fmt.Errorf("%s: percentiles must be finite, ascending, and between 0 and 100: %w", feeHistory, ErrInvalidQuery)
+		}
+	}
+	percentiles := query.RewardPercentiles
+	if percentiles == nil {
+		percentiles = []float64{}
+	}
+	return []any{count, block, percentiles}, nil
+}

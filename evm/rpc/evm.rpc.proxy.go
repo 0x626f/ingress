@@ -206,6 +206,46 @@ func (client *ProxyClient) GetLogs(ctx context.Context, query LogsQuery) ([]byte
 	})
 }
 
+// GetBlockReceipts calls eth_getBlockReceipts.
+func (client *ProxyClient) GetBlockReceipts(ctx context.Context, query BlockQuery) ([]byte, error) {
+	return client.bytes(ctx, "GetBlockReceipts", query, func(ctx context.Context) ([]byte, error) { return client.client.GetBlockReceipts(ctx, query) })
+}
+
+// GasPrice calls eth_gasPrice.
+func (client *ProxyClient) GasPrice(ctx context.Context) ([]byte, error) {
+	return client.bytes(ctx, "GasPrice", nil, func(ctx context.Context) ([]byte, error) { return client.client.GasPrice(ctx) })
+}
+
+// MaxPriorityFeePerGas calls eth_maxPriorityFeePerGas.
+func (client *ProxyClient) MaxPriorityFeePerGas(ctx context.Context) ([]byte, error) {
+	return client.bytes(ctx, "MaxPriorityFeePerGas", nil, func(ctx context.Context) ([]byte, error) { return client.client.MaxPriorityFeePerGas(ctx) })
+}
+
+// BlobBaseFee calls eth_blobBaseFee.
+func (client *ProxyClient) BlobBaseFee(ctx context.Context) ([]byte, error) {
+	return client.bytes(ctx, "BlobBaseFee", nil, func(ctx context.Context) ([]byte, error) { return client.client.BlobBaseFee(ctx) })
+}
+
+// FeeHistory calls eth_feeHistory.
+func (client *ProxyClient) FeeHistory(ctx context.Context, query FeeHistoryQuery) ([]byte, error) {
+	return client.bytes(ctx, "FeeHistory", query, func(ctx context.Context) ([]byte, error) { return client.client.FeeHistory(ctx, query) })
+}
+
+// NetVersion calls net_version.
+func (client *ProxyClient) NetVersion(ctx context.Context) ([]byte, error) {
+	return client.bytes(ctx, "NetVersion", nil, func(ctx context.Context) ([]byte, error) { return client.client.NetVersion(ctx) })
+}
+
+// Syncing calls eth_syncing.
+func (client *ProxyClient) Syncing(ctx context.Context) ([]byte, error) {
+	return client.bytes(ctx, "Syncing", nil, func(ctx context.Context) ([]byte, error) { return client.client.Syncing(ctx) })
+}
+
+// ClientVersion calls web3_clientVersion.
+func (client *ProxyClient) ClientVersion(ctx context.Context) ([]byte, error) {
+	return client.bytes(ctx, "ClientVersion", nil, func(ctx context.Context) ([]byte, error) { return client.client.ClientVersion(ctx) })
+}
+
 func (client *ProxyClient) Subscribe(ctx context.Context, query SubscribeQuery) (transport.Subscription, transport.RStream, error) {
 	result, err := client.call(ctx, "Subscribe", query, func(ctx context.Context) (any, error) {
 		subscription, stream, err := client.client.Subscribe(ctx, query)

@@ -37,6 +37,8 @@ github.com/0x626f/ingress
 │   │   ├── evm.model.block.go           # Block response and transaction decoding
 │   │   ├── evm.model.transaction.go     # Transaction and access list entries
 │   │   ├── evm.model.receipt.go         # Transaction receipts and decoding
+│   │   ├── evm.model.fee.go             # Fee history responses and decoding
+│   │   ├── evm.model.sync.go            # Sync status responses and decoding
 │   │   └── evm.model.log.go             # Event logs and decoding
 │   └── rpc/
 │       ├── evm.rpc.types.go             # CoreClient, block tags and subscription types
@@ -288,6 +290,14 @@ Solana also provides `NewRawClientWithContext(ctx, config)` so subscriptions can
 | `GetBlockByNumber(BlockQuery)` | `eth_getBlockByNumber` |
 | `GetBlockByHash(BlockQuery)` | `eth_getBlockByHash` |
 | `GetLogs(LogsQuery)` | `eth_getLogs` |
+| `GetBlockReceipts(BlockQuery)` | `eth_getBlockReceipts` |
+| `GasPrice()` | `eth_gasPrice` |
+| `MaxPriorityFeePerGas()` | `eth_maxPriorityFeePerGas` |
+| `BlobBaseFee()` | `eth_blobBaseFee` |
+| `FeeHistory(FeeHistoryQuery)` | `eth_feeHistory` |
+| `NetVersion()` | `net_version` |
+| `Syncing()` | `eth_syncing` |
+| `ClientVersion()` | `web3_clientVersion` |
 | `Subscribe(SubscribeQuery)` | `eth_subscribe` |
 | `UnSubscribe(UnSubscribeQuery)` | `eth_unsubscribe` |
 
@@ -461,3 +471,17 @@ Some EVM integration tests use live public endpoints and may fail when upstream 
 - Shared top-level transport package: implemented.
 - Solana base58 utilities: implemented.
 - Well-known address registry, ABI helpers, and Multicall support: not currently present in this repository.
+
+## v0.3.0 migration (proposed)
+
+Adding methods to `evm/rpc.CoreClient` breaks external implementers. Update test
+fakes and adapters (including Operator’s `pkg/surfer` fakes) with these methods:
+
+- `GetBlockReceipts`
+- `GasPrice`
+- `MaxPriorityFeePerGas`
+- `BlobBaseFee`
+- `FeeHistory`
+- `NetVersion`
+- `Syncing`
+- `ClientVersion`

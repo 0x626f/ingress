@@ -23,6 +23,7 @@ package rpc
 
 import (
 	"context"
+	"errors"
 	"os"
 	"strconv"
 	"strings"
@@ -943,4 +944,27 @@ func TestIntegrationWS_Subscribe_NewHeads(t *testing.T) {
 		}
 		t.Logf("unsubscribed: %s", result)
 	})
+}
+
+func TestIntegrationHTTPPriorityOneMethods(t *testing.T) {
+	forEachHTTPChain(t, func(t *testing.T, client *ThinClient, chain *chainConfig) {
+		for _, fixture := range GetBlockReceiptsFixtures(t) {
+			t.Run(fixture.method, func(t *testing.T) {
+				_, err := invokeMethodFixture(t, client, fixture)
+				if unsupportedIntegrationMethod(err) {
+					t.Skipf("%s does not support %s", chain.Name, fixture.method)
+				}
+				requireRPC(t, chain.Name+" "+fixture.method, err)
+			})
+		}
+	})
+}
+
+func unsupportedIntegrationMethod(err error) bool {
+	var nodeError *APIError
+	if !errors.As(err, &nodeError) {
+		return false
+	}
+	message := strings.ToLower(nodeError.Message)
+	return nodeError.Code == -32601 || nodeError.Code == -32004 || strings.Contains(message, "not supported") || strings.Contains(message, "unsupported") || strings.Contains(message, "not available") || strings.Contains(message, "not implemented")
 }

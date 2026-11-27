@@ -733,3 +733,9 @@ func assertHTTPFixture(t *testing.T, fixture methodFixture) {
 		})
 	}
 }
+
+func TestGetBlockReceiptsMethodsReturnResultsAndErrors(t *testing.T) {
+	for _, fixture := range GetBlockReceiptsFixtures(t) {
+		t.Run(fixture.name, func(t *testing.T) { assertHTTPFixture(t, fixture) })
+	}
+}

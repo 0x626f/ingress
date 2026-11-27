@@ -229,3 +229,11 @@ type BlockOverrides struct {
 	BaseFeePerGas string `json:"baseFeePerGas,omitempty"`
 	BlobBaseFee   string `json:"blobBaseFee,omitempty"`
 }
+
+// FeeHistoryQuery is the input for eth_feeHistory.
+type FeeHistoryQuery struct {
+	IdentifiedQuery
+	BlockCount        string
+	NewestBlock       string
+	RewardPercentiles []float64
+}
