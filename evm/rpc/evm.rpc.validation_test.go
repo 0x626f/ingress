@@ -280,7 +280,7 @@ func TestQueriesLeaveCollectionLengthsToCallers(t *testing.T) {
 	topics := make([][]string, count)
 	percentiles := make([]float64, count)
 	calls := make([]BatchCall, count)
-	for index := 0; index < count; index++ {
+	for index := range count {
 		addresses[index] = fmt.Sprintf("0x%x", index)
 		topics[index] = []string{"0xt"}
 		percentiles[index] = 100 * float64(index) / float64(count-1)

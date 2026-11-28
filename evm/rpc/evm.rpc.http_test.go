@@ -719,7 +719,7 @@ func assertHTTPFixture(t *testing.T, fixture methodFixture) {
 				if fail {
 					return rpcErrResp(t, request.ID, -32000, "test failure")
 				}
-				return []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":{"raw":true}}`, request.ID))
+				return fmt.Appendf(nil, `{"jsonrpc":"2.0","id":%d,"result":{"raw":true}}`, request.ID)
 			})
 			result, err := invokeMethodFixture(t, client, fixture)
 			if fail {

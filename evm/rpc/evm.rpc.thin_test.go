@@ -160,7 +160,7 @@ func TestWSClient_SequenceIds_Increment(t *testing.T) {
 	client := withWS(t, conn)
 
 	var ids []uint
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if _, err := client.ChainId(context.Background()); err != nil {
 			t.Fatalf("call %d: %v", i, err)
 		}
@@ -302,7 +302,7 @@ func TestWSClient_SequentialCalls_EachGetsOwnResponse(t *testing.T) {
 	}
 	client := withWS(t, conn)
 
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		result, err := client.BlockNumber(context.Background())
 		if err != nil {
 			t.Fatalf("call %d: %v", i, err)
@@ -342,7 +342,7 @@ func TestWSClient_MultipleConnections_UsesFirstHealthy(t *testing.T) {
 
 	client := newThinClient(transport.WS, mgr, new(transport.SequenceGenerator), 10)
 
-	for i := 0; i < 3; i++ {
+	for i := range 3 {
 		if _, err := client.ChainId(context.Background()); err != nil {
 			t.Fatalf("call %d: %v", i, err)
 		}

@@ -48,13 +48,13 @@ func (connection *mockConnection) Send(ctx context.Context, data []byte) ([]byte
 // rpcResp builds a JSON-RPC 2.0 string-result response.
 func rpcResp(t *testing.T, id uint, result string) []byte {
 	t.Helper()
-	return []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":"%s"}`, id, result))
+	return fmt.Appendf(nil, `{"jsonrpc":"2.0","id":%d,"result":"%s"}`, id, result)
 }
 
 // rpcErrResp builds a JSON-RPC 2.0 error response.
 func rpcErrResp(t *testing.T, id uint, code int, message string) []byte {
 	t.Helper()
-	return []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"error":{"code":%d,"message":"%s"}}`, id, code, message))
+	return fmt.Appendf(nil, `{"jsonrpc":"2.0","id":%d,"error":{"code":%d,"message":"%s"}}`, id, code, message)
 }
 
 type rpcRequest struct {
@@ -129,7 +129,7 @@ func (connection *mockWSConnection) Send(ctx context.Context, data []byte) ([]by
 		ID uint `json:"id"`
 	}
 	jsonrpc.Unmarshal(data, &req)
-	resp := []byte(fmt.Sprintf(`{"jsonrpc":"2.0","id":%d,"result":%q}`, req.ID, connection.result))
+	resp := fmt.Appendf(nil, `{"jsonrpc":"2.0","id":%d,"result":%q}`, req.ID, connection.result)
 	go func() { connection.events <- resp }()
 	return nil, nil
 }

@@ -383,7 +383,7 @@ func TestProxyCanceledWaiterDoesNotCancelOwner(t *testing.T) {
 	ownerDone := make(chan error, 1)
 	go func() { _, err := proxy.ChainId(nil); ownerDone <- err }()
 	<-started
-	ctx, cancel := context.WithCancel(context.Background())
+	ctx, cancel := context.WithCancel(t.Context())
 	waiter := &observedWaitContext{Context: ctx, waiting: make(chan struct{})}
 	waiterDone := make(chan error, 1)
 	go func() {

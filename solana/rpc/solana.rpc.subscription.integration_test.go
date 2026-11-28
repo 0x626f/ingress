@@ -10,7 +10,7 @@ import (
 )
 
 func TestPublicWS_SlotSubscribe(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 
 	client := newPublicWSClient(t, ctx)
@@ -42,7 +42,7 @@ func TestPublicWS_SlotSubscribe(t *testing.T) {
 }
 
 func TestPublicWS_SubscribeSlotConvenience(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	ctx, cancel := context.WithTimeout(t.Context(), 20*time.Second)
 	defer cancel()
 
 	client := newPublicWSClient(t, ctx)

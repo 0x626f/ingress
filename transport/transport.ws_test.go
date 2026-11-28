@@ -69,12 +69,10 @@ func TestWsConnection_Send_ConcurrentSafe(t *testing.T) {
 	conn, _ := NewRPCConnection(ConnectionParams{Resource: wsURL(srv.URL)})
 
 	var wg sync.WaitGroup
-	for i := 0; i < 20; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+	for range 20 {
+		wg.Go(func() {
 			conn.Send(context.Background(), []byte(`{"id":1}`))
-		}()
+		})
 	}
 	wg.Wait()
 }

@@ -149,7 +149,7 @@ func enabledChains() []*chainConfig {
 		return allChains
 	}
 	allowed := make(map[int]bool)
-	for _, part := range strings.Split(env, ",") {
+	for part := range strings.SplitSeq(env, ",") {
 		if id, err := strconv.Atoi(strings.TrimSpace(part)); err == nil {
 			allowed[id] = true
 		}
@@ -214,7 +214,6 @@ func wsChainClient(t *testing.T, chain *chainConfig) *ThinClient {
 func forEachHTTPChain(t *testing.T, fn func(t *testing.T, c *ThinClient, chain *chainConfig)) {
 	t.Helper()
 	for _, chain := range enabledChains() {
-		chain := chain
 		t.Run(chain.Name, func(t *testing.T) {
 			fn(t, httpChainClient(t, chain), chain)
 		})
@@ -225,7 +224,6 @@ func forEachHTTPChain(t *testing.T, fn func(t *testing.T, c *ThinClient, chain *
 func forEachWSChain(t *testing.T, fn func(t *testing.T, c *ThinClient, chain *chainConfig)) {
 	t.Helper()
 	for _, chain := range enabledChains() {
-		chain := chain
 		t.Run(chain.Name, func(t *testing.T) {
 			fn(t, wsChainClient(t, chain), chain)
 		})
@@ -292,11 +290,11 @@ func extractStringField(data []byte, field string) string {
 		return ""
 	}
 	rest := string(data)[idx+len(key):]
-	end := strings.IndexByte(rest, '"')
-	if end < 0 {
+	before, _, ok := strings.Cut(rest, "\"")
+	if !ok {
 		return ""
 	}
-	return rest[:end]
+	return before
 }
 
 // firstTxHashFromBlock extracts the hash of the first transaction from a
@@ -317,11 +315,11 @@ func firstTxHashFromBlock(result []byte) string {
 		return ""
 	}
 	rest := after[hIdx+len(`"hash":"`):]
-	end := strings.IndexByte(rest, '"')
-	if end < 0 {
+	before, _, ok := strings.Cut(rest, "\"")
+	if !ok {
 		return ""
 	}
-	return rest[:end]
+	return before
 }
 
 // ============================================================================
@@ -832,7 +830,7 @@ func TestIntegrationWS_Stress_SequentialHighVolume(t *testing.T) {
 	forEachWSChain(t, func(t *testing.T, c *ThinClient, chain *chainConfig) {
 		chainID, err := c.ChainId(context.Background())
 		requireRPC(t, "initial ChainId", err)
-		for i := 0; i < n; i++ {
+		for i := range n {
 			result, err := c.ChainId(context.Background())
 			requireRPC(t, "ChainId", err)
 			if string(result) != string(chainID) {
@@ -853,11 +851,11 @@ func TestIntegrationWS_Stress_ConcurrentSameMethod(t *testing.T) {
 			wg       sync.WaitGroup
 			errCount atomic.Int64
 		)
-		for g := 0; g < goroutines; g++ {
+		for g := range goroutines {
 			wg.Add(1)
 			go func(id int) {
 				defer wg.Done()
-				for i := 0; i < callsEach; i++ {
+				for i := range callsEach {
 					result, err := c.ChainId(context.Background())
 					if err != nil {
 						t.Errorf("goroutine %d call %d: %v", id, i, err)
@@ -905,10 +903,7 @@ func TestIntegrationWS_Stress_ConcurrentMixedMethods(t *testing.T) {
 
 		var wg sync.WaitGroup
 		for _, j := range jobs {
-			j := j
-			wg.Add(1)
-			go func() {
-				defer wg.Done()
+			wg.Go(func() {
 				result, err := j.fn()
 				if err != nil {
 					t.Errorf("%s: %v", j.name, err)
@@ -916,7 +911,7 @@ func TestIntegrationWS_Stress_ConcurrentMixedMethods(t *testing.T) {
 				}
 				assertHex(t, "WS "+j.name, result)
 				t.Logf("WS %s: %s", j.name, result)
-			}()
+			})
 		}
 		wg.Wait()
 	})

@@ -3,6 +3,7 @@ package rpc
 import (
 	"context"
 	"fmt"
+	"slices"
 
 	"github.com/0x626f/ingress/jsonrpc"
 	"github.com/0x626f/ingress/solana/model"
@@ -60,7 +61,7 @@ func proxyKey(method string, query any) string {
 }
 
 func proxyParams(values ...any) []any {
-	return append([]any(nil), values...)
+	return slices.Clone(values)
 }
 
 func (client *ProxyClient) context(ctx context.Context) context.Context {

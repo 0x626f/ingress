@@ -46,11 +46,10 @@ func TestAPISpec_ParseResponse_NullResult_ReturnsNil(t *testing.T) {
 }
 
 func TestCoreClientMethodsHaveBuildersAndImplementations(t *testing.T) {
-	core := reflect.TypeOf((*CoreClient)(nil)).Elem()
+	core := reflect.TypeFor[CoreClient]()
 	spec := reflect.ValueOf(APISpec{})
 	built := make(map[string]bool)
-	for index := 0; index < core.NumMethod(); index++ {
-		method := core.Method(index)
+	for method := range core.Methods() {
 		if method.Name == "Batch" {
 			continue
 		}
@@ -63,7 +62,7 @@ func TestCoreClientMethodsHaveBuildersAndImplementations(t *testing.T) {
 			t.Errorf("missing APISpec.%s", name)
 			continue
 		}
-		for _, client := range []reflect.Type{reflect.TypeOf((*ThinClient)(nil)), reflect.TypeOf((*ProxyClient)(nil))} {
+		for _, client := range []reflect.Type{reflect.TypeFor[*ThinClient](), reflect.TypeFor[*ProxyClient]()} {
 			if _, ok := client.MethodByName(method.Name); !ok {
 				t.Errorf("%s lacks %s", client, method.Name)
 			}
@@ -89,7 +88,7 @@ func TestCoreClientMethodsHaveBuildersAndImplementations(t *testing.T) {
 		t.Fatalf("built methods = %v; supported = %v", built, supported)
 	}
 	// Also catch a builder added without a CoreClient method or registration.
-	queryType := reflect.TypeOf((*QueryParams)(nil))
+	queryType := reflect.TypeFor[*QueryParams]()
 	for index := 0; index < spec.NumMethod(); index++ {
 		method := spec.Type().Method(index)
 		if method.Type.NumIn() == 2 && method.Type.In(1) == queryType {

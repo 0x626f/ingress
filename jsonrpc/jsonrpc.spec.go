@@ -39,13 +39,13 @@ func BuildRawRequest(id uint, method string, paramsJSON []byte) []byte {
 		paramsJSON = []byte("[]")
 	}
 
-	return []byte(fmt.Sprintf(
+	return fmt.Appendf(nil,
 		`{"jsonrpc":"%s","id":%d,"method":%q,"params":%s}`,
 		Version,
 		id,
 		method,
 		paramsJSON,
-	))
+	)
 }
 
 func ParseResponse(response []byte) ([]byte, error) {
