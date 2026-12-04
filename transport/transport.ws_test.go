@@ -144,15 +144,17 @@ func TestWsConnection_Stream_DropsOldListenersOnReconnect(t *testing.T) {
 	first := conn.Stream()
 
 	// Force disconnect — old channel must close to signal previous listeners.
+	// The echo of the first Send may still be buffered ahead of the close.
 	conn.(*WsConnection).close()
 
-	select {
-	case _, ok := <-first:
-		if ok {
-			t.Error("expected first stream to be closed after disconnect")
+	deadline := time.After(time.Second)
+	for closed := false; !closed; {
+		select {
+		case _, ok := <-first:
+			closed = !ok
+		case <-deadline:
+			t.Fatal("timeout waiting for first stream to close")
 		}
-	case <-time.After(time.Second):
-		t.Error("timeout waiting for first stream to close")
 	}
 
 	// Reconnect and verify a distinct fresh channel is returned.

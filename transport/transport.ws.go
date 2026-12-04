@@ -75,14 +75,18 @@ func (connection *WsConnection) connect(ctx context.Context) error {
 	}
 	connection.connected = true
 
-	go connection.listen(conn)
+	go connection.listen(conn, connection.events, connection.done)
 	// Capture this connection generation's activity channel before reconnect can replace it.
 	go connection.keepAlive(conn, connection.activity)
 
 	return nil
 }
 
-func (connection *WsConnection) listen(wsConn net.Conn) {
+// listen delivers one connection generation's messages to events. It is the
+// only sender on events, so it closes events when it returns: closing it from
+// closeConn would race with a send in flight.
+func (connection *WsConnection) listen(wsConn net.Conn, events chan<- Message, done <-chan struct{}) {
+	defer close(events)
 	for {
 		data, op, err := wsutil.ReadServerData(wsConn)
 		if err != nil {
@@ -104,8 +108,8 @@ func (connection *WsConnection) listen(wsConn net.Conn) {
 		}
 
 		select {
-		case connection.events <- data:
-		case <-connection.done:
+		case events <- data:
+		case <-done:
 			return
 		}
 	}
@@ -154,12 +158,13 @@ func (connection *WsConnection) closeConn(expected net.Conn) {
 
 	connection.connected = false
 
-	close(connection.events)
+	// listen closes this generation's events when it sees done or the closed
+	// socket.
 	close(connection.done)
 	close(connection.activity)
 
 	connection.events = nil
-	connection.ws.Close()
+	_ = connection.ws.Close()
 }
 
 // Send writes payload to the WebSocket connection, lazily establishing the
